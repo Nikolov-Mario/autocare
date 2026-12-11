@@ -7,7 +7,8 @@
 -- What it does:
 --   1. drops the "autocare" database, closing any open connections to it
 --      (for example a running backend), so it also works while the app runs;
---   2. creates the "autocare" login role if it doesn't exist yet;
+--   2. creates the "autocare" login role if it doesn't exist yet, or resets
+--      its password to the one the backend uses (application-dev.properties);
 --   3. creates an empty "autocare" database owned by that role.
 -- The backend creates the tables and the starting data the next time it starts.
 
@@ -19,6 +20,8 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'autocare') THEN
         CREATE ROLE autocare LOGIN PASSWORD 'autocare';
+    ELSE
+        ALTER ROLE autocare LOGIN PASSWORD 'autocare';
     END IF;
 END
 $$;
