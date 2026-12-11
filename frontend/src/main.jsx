@@ -1,9 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
+import { AuthProvider } from '@/auth/AuthContext'
+import App from '@/components/App/App'
 import '@/index.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <main className="grid min-h-svh place-items-center text-lg font-medium">AutoCare</main>
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
   </StrictMode>,
 )
