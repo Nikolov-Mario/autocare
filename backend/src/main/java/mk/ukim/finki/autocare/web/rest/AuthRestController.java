@@ -6,6 +6,10 @@ import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
 import mk.ukim.finki.autocare.model.dto.LoginDto;
+import mk.ukim.finki.autocare.model.dto.RecoveryQuestionsDto;
+import mk.ukim.finki.autocare.model.dto.RecoveryQuestionsResponse;
+import mk.ukim.finki.autocare.model.dto.RecoveryResetDto;
+import mk.ukim.finki.autocare.service.PasswordRecoveryService;
 import mk.ukim.finki.autocare.service.UserService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Login and the current user. Logout is POST /api/auth/logout, handled by Spring Security
+ * Login, the current user, and "Forgot password?". Logout is POST /api/auth/logout, handled by Spring Security
  * (see WebSecurityConfig): it ends the session at once and answers 200.
  */
 @RestController
@@ -32,15 +36,18 @@ public class AuthRestController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final UserService userService;
+    private final PasswordRecoveryService passwordRecoveryService;
     private final SecurityContextHolderStrategy securityContextHolderStrategy =
             SecurityContextHolder.getContextHolderStrategy();
 
     public AuthRestController(AuthenticationManager authenticationManager,
                               SecurityContextRepository securityContextRepository,
-                              UserService userService) {
+                              UserService userService,
+                              PasswordRecoveryService passwordRecoveryService) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.userService = userService;
+        this.passwordRecoveryService = passwordRecoveryService;
     }
 
     /**
@@ -73,5 +80,17 @@ public class AuthRestController {
     @GetMapping("/me")
     public CurrentUserResponse me(@AuthenticationPrincipal User user) {
         return this.userService.findCurrent(user.getId());
+    }
+
+    /** "Forgot password?", step 1, without a login: the admin's two questions, or "ask the admin". */
+    @PostMapping("/recovery/questions")
+    public RecoveryQuestionsResponse recoveryQuestions(@Valid @RequestBody RecoveryQuestionsDto dto) {
+        return this.passwordRecoveryService.findQuestions(dto);
+    }
+
+    /** "Forgot password?", step 2, without a login: both answers and the new password. */
+    @PostMapping("/recovery/reset")
+    public void recoveryReset(@Valid @RequestBody RecoveryResetDto dto) {
+        this.passwordRecoveryService.reset(dto);
     }
 }

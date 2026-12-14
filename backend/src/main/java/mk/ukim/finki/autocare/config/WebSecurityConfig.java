@@ -27,7 +27,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
  * Login is kept in a server session (the JSESSIONID cookie, which scripts can't read).
  * The React app logs in and out through JSON endpoints under /api/auth.
  * <ul>
- *   <li>Everything under /api needs a login, except POST /api/auth/login. Without one the answer is 401.</li>
+ *   <li>Everything under /api needs a login, except POST /api/auth/login and the "Forgot password?" calls
+ *       under /api/auth/recovery. Without one the answer is 401.</li>
  *   <li>Every request reads the logged-in user fresh from the database (CurrentUserFilter), so a deactivated
  *       user's session ends at their next request.</li>
  *   <li>CSRF protection is on: the token comes in the XSRF-TOKEN cookie and goes back in the X-XSRF-TOKEN header.</li>
@@ -56,7 +57,7 @@ public class WebSecurityConfig {
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/recovery/**").permitAll()
                         .requestMatchers("/api/users/**", "/api/profile/security-questions").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
