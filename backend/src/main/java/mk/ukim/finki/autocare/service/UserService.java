@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.service;
 
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
@@ -14,7 +15,8 @@ import java.util.Optional;
 
 public interface UserService extends UserDetailsService {
 
-    UserResponse findById(Long id);
+    /** The logged-in user, read fresh, with whether the admin still has to set the security questions. */
+    CurrentUserResponse findCurrent(Long id);
 
     /**
      * The user behind a login session, read fresh from the database.

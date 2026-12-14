@@ -4,8 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
 import mk.ukim.finki.autocare.model.dto.LoginDto;
-import mk.ukim.finki.autocare.model.dto.UserResponse;
 import mk.ukim.finki.autocare.service.UserService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -48,7 +48,8 @@ public class AuthRestController {
      * A wrong password or a deactivated account gets 401 with a Macedonian message.
      */
     @PostMapping("/login")
-    public UserResponse login(@Valid @RequestBody LoginDto dto, HttpServletRequest request, HttpServletResponse response) {
+    public CurrentUserResponse login(@Valid @RequestBody LoginDto dto, HttpServletRequest request,
+                                     HttpServletResponse response) {
         Authentication authentication = this.authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(dto.username(), dto.password()));
 
@@ -62,12 +63,15 @@ public class AuthRestController {
         this.securityContextRepository.saveContext(context, request, response);
 
         User user = (User) authentication.getPrincipal();
-        return this.userService.findById(user.getId());
+        return this.userService.findCurrent(user.getId());
     }
 
-    /** The logged-in user, read fresh from the database. Without a login: 401. */
+    /**
+     * The logged-in user, read fresh from the database. Without a login: 401.
+     * For the admin without security questions it says so, and the app shows only the setup screen.
+     */
     @GetMapping("/me")
-    public UserResponse me(@AuthenticationPrincipal User user) {
-        return this.userService.findById(user.getId());
+    public CurrentUserResponse me(@AuthenticationPrincipal User user) {
+        return this.userService.findCurrent(user.getId());
     }
 }

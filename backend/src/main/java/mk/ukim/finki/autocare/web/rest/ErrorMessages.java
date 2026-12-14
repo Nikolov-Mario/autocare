@@ -16,6 +16,8 @@ public final class ErrorMessages {
     public static final String USER_DEACTIVATED = "Оваа корисничка сметка е деактивирана. Обратете се кај администраторот.";
     public static final String FORBIDDEN = "Немате пристап до ова.";
     public static final String CSRF_TOKEN_INVALID = "Страницата е застарена. Освежете ја и обидете се повторно.";
+    public static final String SECURITY_QUESTIONS_REQUIRED =
+            "Пред да продолжите, изберете ги безбедносните прашања за обновување на лозинката.";
 
     private ErrorMessages() {
     }

@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
@@ -51,8 +52,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public UserResponse findById(Long id) {
-        return UserResponse.from(getUser(id));
+    public CurrentUserResponse findCurrent(Long id) {
+        return CurrentUserResponse.from(getUser(id));
     }
 
     @Override
