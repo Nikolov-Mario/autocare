@@ -1,5 +1,6 @@
 package mk.ukim.finki.autocare.bootstrap;
 
+import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
@@ -97,6 +98,30 @@ class DataInitializerTest {
         this.dataInitializer.run();
 
         assertThat(captureSavedUsers(1)).extracting(User::getRole).containsExactly(Role.ROLE_ADMIN);
+    }
+
+    @Test
+    void emptyQuestionList_isFilled_evenOutsideDev() {
+        this.environment.setActiveProfiles("test");
+        when(this.userRepository.existsByRole(Role.ROLE_ADMIN)).thenReturn(true);
+        when(this.securityQuestionRepository.count()).thenReturn(0L);
+
+        this.dataInitializer.run();
+
+        verify(this.securityQuestionRepository).saveAll(org.mockito.ArgumentMatchers.<Iterable<SecurityQuestion>>argThat(
+                questions -> questions.spliterator().getExactSizeIfKnown() == 10));
+    }
+
+    @Test
+    void existingQuestionList_isLeftAlone() {
+        this.environment.setActiveProfiles("dev");
+        when(this.userRepository.count()).thenReturn(5L);
+        when(this.userRepository.existsByRole(Role.ROLE_ADMIN)).thenReturn(true);
+        when(this.securityQuestionRepository.count()).thenReturn(10L);
+
+        this.dataInitializer.run();
+
+        verify(this.securityQuestionRepository, never()).saveAll(any());
     }
 
     private List<User> captureSavedUsers(int expectedCount) {

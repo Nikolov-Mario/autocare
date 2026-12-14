@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.bootstrap;
 
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,9 @@ class StartupDataTest {
     private UserRepository userRepository;
 
     @Autowired
+    private SecurityQuestionRepository securityQuestionRepository;
+
+    @Autowired
     private DataInitializer dataInitializer;
 
     @Test
@@ -38,6 +42,15 @@ class StartupDataTest {
         this.dataInitializer.run();
 
         assertThat(this.userRepository.countByRole(Role.ROLE_ADMIN)).isEqualTo(1);
+    }
+
+    @Test
+    void theTenSecurityQuestions_areSeededInEveryProfile_once() {
+        assertThat(this.securityQuestionRepository.count()).isEqualTo(10);
+
+        this.dataInitializer.run();
+
+        assertThat(this.securityQuestionRepository.count()).isEqualTo(10);
     }
 
     @Test
