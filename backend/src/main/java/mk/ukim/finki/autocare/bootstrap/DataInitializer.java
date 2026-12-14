@@ -1,8 +1,10 @@
 package mk.ukim.finki.autocare.bootstrap;
 
 import lombok.extern.slf4j.Slf4j;
+import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.env.Environment;
@@ -16,6 +18,7 @@ import java.util.List;
  * Runs at every startup.
  * <ul>
  *   <li>Always: makes sure the one admin account exists. It is never created twice.</li>
+ *   <li>Always: fills the preset list of security questions when it is empty.</li>
  *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics.
  *       A database that already has users is left alone, so nothing typed in the app is overwritten.</li>
  * </ul>
@@ -38,12 +41,28 @@ public class DataInitializer implements CommandLineRunner {
             new DemoUser("dejan", "dejan1234", "Дејан Николовски", true),
             new DemoUser("goran", "goran1234", "Горан Ристовски", false));
 
+    /** The preset list the admin picks two recovery questions from. */
+    static final List<String> SECURITY_QUESTIONS = List.of(
+            "Како се викаше вашето прво милениче?",
+            "Во кој град сте родени?",
+            "Кое е моминското презиме на вашата мајка?",
+            "Како се викаше вашето основно училиште?",
+            "Која беше марката на вашиот прв автомобил?",
+            "Како се викаше вашиот најдобар пријател од детството?",
+            "Во која улица живеевте како дете?",
+            "Како се викаше вашиот прв работодавач?",
+            "Како се викаше вашата прва учителка или прв учител?",
+            "Во кој град се запознаа вашите родители?");
+
     private final UserRepository userRepository;
+    private final SecurityQuestionRepository securityQuestionRepository;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
 
-    public DataInitializer(UserRepository userRepository, PasswordEncoder passwordEncoder, Environment environment) {
+    public DataInitializer(UserRepository userRepository, SecurityQuestionRepository securityQuestionRepository,
+                           PasswordEncoder passwordEncoder, Environment environment) {
         this.userRepository = userRepository;
+        this.securityQuestionRepository = securityQuestionRepository;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
     }
@@ -54,6 +73,7 @@ public class DataInitializer implements CommandLineRunner {
         boolean emptyDatabase = this.userRepository.count() == 0;
 
         ensureAdminExists();
+        ensureSecurityQuestionsExist();
 
         if (emptyDatabase && this.environment.matchesProfiles("dev")) {
             addDemoMechanics();
@@ -67,6 +87,14 @@ public class DataInitializer implements CommandLineRunner {
         this.userRepository.save(new User(ADMIN_USERNAME, this.passwordEncoder.encode(ADMIN_PASSWORD), ADMIN_NAME,
                 Role.ROLE_ADMIN));
         log.info("Created the admin account '{}'", ADMIN_USERNAME);
+    }
+
+    private void ensureSecurityQuestionsExist() {
+        if (this.securityQuestionRepository.count() > 0) {
+            return;
+        }
+        this.securityQuestionRepository.saveAll(SECURITY_QUESTIONS.stream().map(SecurityQuestion::new).toList());
+        log.info("Added {} security questions", SECURITY_QUESTIONS.size());
     }
 
     private void addDemoMechanics() {
