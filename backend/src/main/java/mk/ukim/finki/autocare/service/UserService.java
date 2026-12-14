@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.service;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
+import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import org.springframework.data.domain.Page;
@@ -35,4 +36,7 @@ public interface UserService extends UserDetailsService {
     UserResponse deactivate(Long id);
 
     UserResponse reactivate(Long id);
+
+    /** A user changes their own password, after giving the current one. */
+    void changeOwnPassword(Long userId, PasswordChangeDto dto);
 }

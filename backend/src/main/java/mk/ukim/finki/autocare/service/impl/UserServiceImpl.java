@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.service.impl;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
+import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import mk.ukim.finki.autocare.model.enumerations.Role;
@@ -10,6 +11,7 @@ import mk.ukim.finki.autocare.model.exceptions.AdminCannotBeDeactivatedException
 import mk.ukim.finki.autocare.model.exceptions.AdminPasswordResetNotAllowedException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.UsernameAlreadyExistsException;
+import mk.ukim.finki.autocare.model.exceptions.WrongCurrentPasswordException;
 import mk.ukim.finki.autocare.model.validation.UsernameRules;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import mk.ukim.finki.autocare.service.UserService;
@@ -122,6 +124,16 @@ public class UserServiceImpl implements UserService {
         User user = getUser(id);
         user.setActive(true);
         return UserResponse.from(user);
+    }
+
+    @Override
+    @Transactional
+    public void changeOwnPassword(Long userId, PasswordChangeDto dto) {
+        User user = getUser(userId);
+        if (!this.passwordEncoder.matches(dto.currentPassword(), user.getPassword())) {
+            throw new WrongCurrentPasswordException();
+        }
+        user.setPassword(this.passwordEncoder.encode(dto.newPassword()));
     }
 
     private User getUser(Long id) {
