@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { CircleAlert } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { landingPath } from '@/auth/roles'
@@ -88,7 +88,15 @@ export default function LoginPage() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="password">Лозинка</Label>
+                <div className="flex items-baseline justify-between gap-3">
+                  <Label htmlFor="password">Лозинка</Label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Заборавена лозинка?
+                  </Link>
+                </div>
                 <Input
                   id="password"
                   name="password"

@@ -16,7 +16,7 @@ const BOTH = [ROLES.ADMIN, ROLES.MECHANIC]
 const ADMIN = [ROLES.ADMIN]
 
 // Every page in the menu: its address, its name in the menu, who may open it,
-// and the phase that builds it (shown on its placeholder until then).
+// and, for a page not built yet, the phase that builds it (shown on its placeholder until then).
 export const PAGES = {
   dashboard: { path: '/dashboard', label: 'Контролна табла', icon: LayoutDashboard, roles: ADMIN, phase: 'R-6' },
   appointments: { path: '/appointments', label: 'Термини', icon: CalendarDays, roles: ADMIN, phase: 'R-5' },
@@ -24,9 +24,9 @@ export const PAGES = {
   customers: { path: '/customers', label: 'Клиенти', icon: Users, roles: ADMIN, phase: 'R-3' },
   vehicles: { path: '/vehicles', label: 'Возила', icon: Car, roles: BOTH, phase: 'R-3' },
   serviceHistory: { path: '/service-history', label: 'Сервисна историја', icon: History, roles: ADMIN, phase: 'R-6' },
-  users: { path: '/users', label: 'Корисници', icon: UserCog, roles: ADMIN, phase: 'R-2' },
+  users: { path: '/users', label: 'Корисници', icon: UserCog, roles: ADMIN },
   makes: { path: '/makes', label: 'Марки', icon: Tags, roles: ADMIN, phase: 'R-3' },
-  profile: { path: '/profile', label: 'Мој профил', icon: CircleUser, roles: BOTH, phase: 'R-2' },
+  profile: { path: '/profile', label: 'Мој профил', icon: CircleUser, roles: BOTH },
   myWork: { path: '/my-work', label: 'Моја работа', icon: Wrench, roles: [ROLES.MECHANIC], phase: 'R-4' },
 }
 

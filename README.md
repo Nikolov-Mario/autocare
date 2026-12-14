@@ -56,6 +56,8 @@ These are created when the backend starts on an empty database with the `dev` pr
 
 To be logged in as two users at once, use a normal browser window for one and a private window (Ctrl+Shift+N) for the other.
 
+New passwords need at least 8 characters, with at least one letter (Latin or Cyrillic) and one digit. A username has 3 to 30 Latin letters, digits, dots, underscores or dashes, without spaces; it's saved in lower case, and the login ignores case (`Marko` logs in as `marko`).
+
 ## If the admin is locked out
 
 The admin can recover a forgotten password on the login page ("Заборавена лозинка?") by answering the two security questions. Mechanics ask the admin to set a new password for them.

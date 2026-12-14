@@ -3,9 +3,19 @@ import { useAuth } from '@/auth/AuthContext'
 import RequireRole from '@/auth/RequireRole'
 import { landingPath } from '@/auth/roles'
 import LoginPage from '@/components/Auth/LoginPage/LoginPage'
+import PasswordRecoveryPage from '@/components/Auth/PasswordRecoveryPage/PasswordRecoveryPage'
+import SecurityQuestionsSetupPage from '@/components/Auth/SecurityQuestionsSetupPage/SecurityQuestionsSetupPage'
 import PlaceholderPage from '@/components/Common/PlaceholderPage/PlaceholderPage'
 import AppLayout from '@/components/Layout/AppLayout/AppLayout'
 import { PAGES } from '@/components/Layout/menu'
+import ProfilePage from '@/components/Profile/ProfilePage/ProfilePage'
+import UsersPage from '@/components/Users/UsersPage/UsersPage'
+
+// The pages built so far; the others show a placeholder.
+const SCREENS = {
+  [PAGES.users.path]: UsersPage,
+  [PAGES.profile.path]: ProfilePage,
+}
 
 export default function App() {
   const { user, loading } = useAuth()
@@ -14,9 +24,22 @@ export default function App() {
     return <div className="grid min-h-svh place-items-center text-sm text-muted-foreground">Се вчитува…</div>
   }
 
+  // The admin picks the security questions before anything else opens.
+  if (user?.securityQuestionsRequired) {
+    return (
+      <Routes>
+        <Route path="*" element={<SecurityQuestionsSetupPage />} />
+      </Routes>
+    )
+  }
+
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to={landingPath(user)} replace /> : <LoginPage />} />
+      <Route
+        path="/forgot-password"
+        element={user ? <Navigate to={landingPath(user)} replace /> : <PasswordRecoveryPage />}
+      />
 
       <Route
         element={
@@ -25,17 +48,20 @@ export default function App() {
           </RequireRole>
         }
       >
-        {Object.values(PAGES).map((page) => (
-          <Route
-            key={page.path}
-            path={page.path}
-            element={
-              <RequireRole roles={page.roles}>
-                <PlaceholderPage title={page.label} phase={page.phase} />
-              </RequireRole>
-            }
-          />
-        ))}
+        {Object.values(PAGES).map((page) => {
+          const Screen = SCREENS[page.path]
+          return (
+            <Route
+              key={page.path}
+              path={page.path}
+              element={
+                <RequireRole roles={page.roles}>
+                  {Screen ? <Screen /> : <PlaceholderPage title={page.label} phase={page.phase} />}
+                </RequireRole>
+              }
+            />
+          )
+        })}
       </Route>
 
       <Route path="*" element={<Navigate to={user ? landingPath(user) : '/login'} replace />} />

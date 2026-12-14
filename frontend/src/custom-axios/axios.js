@@ -13,10 +13,19 @@ const SERVER_UNAVAILABLE = 'Серверот не е достапен. Пров�
 const UNEXPECTED_ERROR = 'Настана неочекувана грешка. Обидете се повторно.'
 
 let onUnauthorized = null
+let onSecurityQuestionsRequired = null
 
 /** Called when a request comes back 401, meaning the login has ended (logout, idle timeout, deactivation). */
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler
+}
+
+/**
+ * Called when a request comes back 403 SECURITY_QUESTIONS_REQUIRED: the admin has no security questions
+ * (for example after the command-line reset), so the app must show the setup screen.
+ */
+export function setSecurityQuestionsRequiredHandler(handler) {
+  onSecurityQuestionsRequired = handler
 }
 
 /**
@@ -48,6 +57,9 @@ instance.interceptors.response.use(
     // A wrong password on the login form is also a 401, but that one is shown on the form.
     if (apiError.status === 401 && error.config?.url !== '/auth/login') {
       onUnauthorized?.()
+    }
+    if (apiError.code === 'SECURITY_QUESTIONS_REQUIRED') {
+      onSecurityQuestionsRequired?.()
     }
     return Promise.reject(apiError)
   },

@@ -1,16 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { setUnauthorizedHandler } from '@/custom-axios/axios'
+import { setSecurityQuestionsRequiredHandler, setUnauthorizedHandler } from '@/custom-axios/axios'
 import authRepository from '@/repository/authRepository'
 
 const AuthContext = createContext(null)
 
 function sameUser(a, b) {
-  return a?.id === b?.id && a?.username === b?.username && a?.name === b?.name && a?.role === b?.role
+  return (
+    a?.id === b?.id &&
+    a?.username === b?.username &&
+    a?.name === b?.name &&
+    a?.role === b?.role &&
+    a?.securityQuestionsRequired === b?.securityQuestionsRequired
+  )
 }
 
 /**
  * Knows who is logged in. The login itself lives in the server's session cookie, which scripts
  * can't read, so the user is asked from the server on start and after each page change.
+ * For the admin, `user.securityQuestionsRequired` says the setup screen must come first.
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -20,12 +27,18 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null))
+    setSecurityQuestionsRequiredHandler(() =>
+      setUser((current) => (current ? { ...current, securityQuestionsRequired: true } : current)),
+    )
     authRepository
       .me()
       .then((response) => keepUser(response.data))
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
-    return () => setUnauthorizedHandler(null)
+    return () => {
+      setUnauthorizedHandler(null)
+      setSecurityQuestionsRequiredHandler(null)
+    }
   }, [keepUser])
 
   const login = useCallback(
