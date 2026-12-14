@@ -1,9 +1,11 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.AdminResetResult;
 import mk.ukim.finki.autocare.model.dto.RecoveryQuestionsDto;
 import mk.ukim.finki.autocare.model.dto.RecoveryQuestionsResponse;
 import mk.ukim.finki.autocare.model.dto.RecoveryResetDto;
+import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.model.exceptions.RecoveryAskAdminException;
 import mk.ukim.finki.autocare.model.exceptions.RecoveryLockedException;
 import mk.ukim.finki.autocare.model.exceptions.RecoveryNotSetUpException;
@@ -64,6 +66,18 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
 
         admin.setPassword(this.passwordEncoder.encode(dto.newPassword()));
         admin.clearRecoveryLock();
+    }
+
+    @Override
+    @Transactional
+    public AdminResetResult resetAdmin() {
+        User admin = this.userRepository.findFirstByRole(Role.ROLE_ADMIN)
+                .orElseThrow(() -> new IllegalStateException("There is no admin account to reset"));
+        String temporaryPassword = TemporaryPasswords.generate();
+        admin.setPassword(this.passwordEncoder.encode(temporaryPassword));
+        admin.clearRecoveryLock();
+        admin.clearSecurityQuestions();
+        return new AdminResetResult(admin.getUsername(), temporaryPassword);
     }
 
     private void countWrongAttempt(User admin) {

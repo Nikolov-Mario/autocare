@@ -7,6 +7,7 @@ import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -26,7 +27,11 @@ import java.util.List;
  */
 @Slf4j
 @Component
+@Order(DataInitializer.ORDER)
 public class DataInitializer implements CommandLineRunner {
+
+    /** Runs before the other startup runners, so the admin account and the fixed data are there for them. */
+    static final int ORDER = 0;
 
     static final String ADMIN_USERNAME = "admin";
     static final String ADMIN_PASSWORD = "admin1234";

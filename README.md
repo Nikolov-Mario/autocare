@@ -24,10 +24,10 @@ Run these in the project folder. Each start command keeps running, so give each 
 
    It's safe to run while the backend is running; stop and start the backend afterwards.
 
-2. Start the backend. Tables and demo data are created at startup.
+2. Start the backend. Tables, the fixed data and the demo data are created at startup. (`-f backend` tells Maven where the backend's `pom.xml` is, so the command works from the project folder.)
 
    ```powershell
-   backend\mvnw.cmd spring-boot:run
+   backend\mvnw.cmd -f backend spring-boot:run
    ```
 
 3. Start the frontend. Run `npm install` once the first time.
@@ -48,7 +48,7 @@ These are created when the backend starts on an empty database with the `dev` pr
 
 | Username | Password | Role | Name | State |
 |---|---|---|---|---|
-| `admin` | `admin1234` | Администратор | Никола Трајковски | active |
+| `admin` | `admin1234` | Администратор | Никола Трајковски | active, with no security questions: the first login after every reset asks for two |
 | `marko` | `marko1234` | Механичар | Марко Петровски | active |
 | `stefan` | `stefan1234` | Механичар | Стефан Илиевски | active |
 | `dejan` | `dejan1234` | Механичар | Дејан Николовски | active |
@@ -56,10 +56,22 @@ These are created when the backend starts on an empty database with the `dev` pr
 
 To be logged in as two users at once, use a normal browser window for one and a private window (Ctrl+Shift+N) for the other.
 
+## If the admin is locked out
+
+The admin can recover a forgotten password on the login page ("Заборавена лозинка?") by answering the two security questions. Mechanics ask the admin to set a new password for them.
+
+If the admin has also forgotten the answers, or recovery is locked after too many wrong tries, whoever runs the system can reset the admin from the project folder:
+
+```powershell
+backend\mvnw.cmd -f backend spring-boot:run "-Dspring-boot.run.arguments=--reset-admin"
+```
+
+It works while AutoCare is running: it starts without the web server, changes the database, prints the admin's username and a random temporary password once, and exits. It also unlocks recovery and removes the security questions, so at the next login the admin picks new questions and can then change the password in Мој профил.
+
 ## Checks
 
 ```powershell
-backend\mvnw.cmd verify
+backend\mvnw.cmd -f backend verify
 ```
 
 runs the backend tests on an in-memory database; PostgreSQL isn't needed for them.
