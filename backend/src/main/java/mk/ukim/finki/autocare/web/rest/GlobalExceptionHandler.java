@@ -32,8 +32,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex) {
+        Map<String, String> fieldErrors = ex.getField() == null ? Map.of() : Map.of(ex.getField(), ex.getMessage());
         return ResponseEntity.status(ex.getStatus())
-                .body(new ApiErrorResponse(ex.getCode(), ex.getMessage(), Map.of(), ex.getDetails()));
+                .body(new ApiErrorResponse(ex.getCode(), ex.getMessage(), fieldErrors, ex.getDetails()));
     }
 
     /** A request body failed its field rules (@NotBlank, @Size, ...): one message per field. */

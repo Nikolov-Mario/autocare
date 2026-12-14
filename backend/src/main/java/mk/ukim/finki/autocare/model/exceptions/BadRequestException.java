@@ -14,4 +14,9 @@ public abstract class BadRequestException extends ApiException {
     protected BadRequestException(String code, String message, Map<String, Object> details) {
         super(HttpStatus.BAD_REQUEST, code, message, details);
     }
+
+    /** An error that belongs to one form field, shown under that field. */
+    protected BadRequestException(String code, String message, Map<String, Object> details, String field) {
+        super(HttpStatus.BAD_REQUEST, code, message, details, field);
+    }
 }

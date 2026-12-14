@@ -48,7 +48,8 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
         write(response, HttpServletResponse.SC_FORBIDDEN, body);
     }
 
-    private void write(HttpServletResponse response, int status, ApiErrorResponse body) throws IOException {
+    /** Writes an error in the API's JSON shape, for filters that answer before any controller runs. */
+    public void write(HttpServletResponse response, int status, ApiErrorResponse body) throws IOException {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");

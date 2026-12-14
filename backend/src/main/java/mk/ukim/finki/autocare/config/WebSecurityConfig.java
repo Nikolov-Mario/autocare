@@ -16,6 +16,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -27,9 +28,11 @@ import org.springframework.security.web.csrf.CsrfFilter;
  * The React app logs in and out through JSON endpoints under /api/auth.
  * <ul>
  *   <li>Everything under /api needs a login, except POST /api/auth/login. Without one the answer is 401.</li>
+ *   <li>Every request reads the logged-in user fresh from the database (CurrentUserFilter), so a deactivated
+ *       user's session ends at their next request.</li>
  *   <li>CSRF protection is on: the token comes in the XSRF-TOKEN cookie and goes back in the X-XSRF-TOKEN header.</li>
  *   <li>Sessions end after 8 hours without activity (server.servlet.session.timeout).</li>
- *   <li>Admin-only endpoints are marked with {@code @PreAuthorize("hasRole('ADMIN')")}.</li>
+ *   <li>Admin-only areas are closed by a URL rule here and by {@code @PreAuthorize("hasRole('ADMIN')")}.</li>
  * </ul>
  */
 @Configuration
@@ -44,14 +47,17 @@ public class WebSecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository,
+                                                   UserService userService) {
         http
                 .csrf(csrf -> csrf.spa())
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
+                .addFilterAfter(new CurrentUserFilter(userService, this.errorHandler), AnonymousAuthenticationFilter.class)
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

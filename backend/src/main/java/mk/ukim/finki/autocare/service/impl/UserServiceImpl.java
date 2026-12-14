@@ -1,35 +1,135 @@
 package mk.ukim.finki.autocare.service.impl;
 
+import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
+import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
+import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
+import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.model.exceptions.AdminCannotBeDeactivatedException;
+import mk.ukim.finki.autocare.model.exceptions.AdminPasswordResetNotAllowedException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.UsernameAlreadyExistsException;
+import mk.ukim.finki.autocare.model.validation.UsernameRules;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import mk.ukim.finki.autocare.service.UserService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 public class UserServiceImpl implements UserService {
 
-    private final UserRepository userRepository;
+    /** ROLE_ADMIN sorts before ROLE_MECHANIC, so the admin is always first. */
+    private static final Sort LIST_ORDER = Sort.by("role", "name", "id");
 
-    public UserServiceImpl(UserRepository userRepository) {
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
+    /** Used by the login. The username is matched ignoring case, as usernames are stored in lower case. */
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) {
-        return this.userRepository.findByUsername(username)
+        return this.userRepository.findByUsername(UsernameRules.normalize(username))
                 .orElseThrow(() -> new UsernameNotFoundException(username));
     }
 
     @Override
     @Transactional(readOnly = true)
     public UserResponse findById(Long id) {
-        return this.userRepository.findById(id)
-                .map(UserResponse::from)
-                .orElseThrow(() -> new UserNotFoundException(id));
+        return UserResponse.from(getUser(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<User> findSessionUser(Long id) {
+        return this.userRepository.findById(id).filter(User::isActive);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<UserResponse> findAll(String search, Pageable pageable) {
+        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LIST_ORDER);
+        String text = search == null ? "" : search.strip();
+        Page<User> users = text.isEmpty()
+                ? this.userRepository.findAll(ordered)
+                : this.userRepository.findByNameContainingIgnoreCaseOrUsernameContainingIgnoreCase(text, text, ordered);
+        return users.map(UserResponse::from);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse addMechanic(NewMechanicDto dto) {
+        String username = UsernameRules.normalize(dto.username());
+        if (this.userRepository.existsByUsername(username)) {
+            throw new UsernameAlreadyExistsException(username);
+        }
+        User mechanic = new User(username, this.passwordEncoder.encode(dto.password()), normalizeName(dto.name()),
+                Role.ROLE_MECHANIC);
+        return UserResponse.from(this.userRepository.save(mechanic));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse edit(Long id, UserDto dto) {
+        User user = getUser(id);
+        String username = UsernameRules.normalize(dto.username());
+        if (this.userRepository.existsByUsernameAndIdNot(username, id)) {
+            throw new UsernameAlreadyExistsException(username);
+        }
+        user.setUsername(username);
+        user.setName(normalizeName(dto.name()));
+        return UserResponse.from(user);
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(Long id, NewPasswordDto dto) {
+        User user = getUser(id);
+        if (user.isAdmin()) {
+            throw new AdminPasswordResetNotAllowedException();
+        }
+        user.setPassword(this.passwordEncoder.encode(dto.newPassword()));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse deactivate(Long id) {
+        User user = getUser(id);
+        if (user.isAdmin()) {
+            throw new AdminCannotBeDeactivatedException();
+        }
+        user.setActive(false);
+        return UserResponse.from(user);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse reactivate(Long id) {
+        User user = getUser(id);
+        user.setActive(true);
+        return UserResponse.from(user);
+    }
+
+    private User getUser(Long id) {
+        return this.userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+    }
+
+    /** "  Марко   Петровски " → "Марко Петровски" */
+    private static String normalizeName(String name) {
+        return name.strip().replaceAll("\\s+", " ");
     }
 }

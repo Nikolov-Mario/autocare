@@ -14,4 +14,9 @@ public abstract class NotFoundException extends ApiException {
     protected NotFoundException(String code, String message, Map<String, Object> details) {
         super(HttpStatus.NOT_FOUND, code, message, details);
     }
+
+    /** An error that belongs to one form field, shown under that field. */
+    protected NotFoundException(String code, String message, Map<String, Object> details, String field) {
+        super(HttpStatus.NOT_FOUND, code, message, details, field);
+    }
 }

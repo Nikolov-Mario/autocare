@@ -1,9 +1,38 @@
 package mk.ukim.finki.autocare.service;
 
+import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
+import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
+import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.userdetails.UserDetailsService;
+
+import java.util.Optional;
 
 public interface UserService extends UserDetailsService {
 
     UserResponse findById(Long id);
+
+    /**
+     * The user behind a login session, read fresh from the database.
+     * Empty when the account no longer exists or has been deactivated, which ends the session.
+     */
+    Optional<User> findSessionUser(Long id);
+
+    /** The users list: the admin first, then by name; {@code search} matches part of the name or username. */
+    Page<UserResponse> findAll(String search, Pageable pageable);
+
+    UserResponse addMechanic(NewMechanicDto dto);
+
+    UserResponse edit(Long id, UserDto dto);
+
+    /** Sets a new password for a mechanic. The admin's own password is changed in My profile instead. */
+    void resetPassword(Long id, NewPasswordDto dto);
+
+    /** The user can't log in any more, and an open session ends at its next request. Never the admin. */
+    UserResponse deactivate(Long id);
+
+    UserResponse reactivate(Long id);
 }
