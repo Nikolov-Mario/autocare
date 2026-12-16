@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.bootstrap;
 import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,9 @@ class DataInitializerTest {
     private SecurityQuestionRepository securityQuestionRepository;
 
     @Mock
+    private MakeRepository makeRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     private final MockEnvironment environment = new MockEnvironment();
@@ -46,7 +50,7 @@ class DataInitializerTest {
     @BeforeEach
     void setUp() {
         this.dataInitializer = new DataInitializer(this.userRepository, this.securityQuestionRepository,
-                this.passwordEncoder, this.environment);
+                this.makeRepository, this.passwordEncoder, this.environment);
     }
 
     @Test

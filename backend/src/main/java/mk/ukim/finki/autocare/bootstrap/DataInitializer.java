@@ -1,9 +1,11 @@
 package mk.ukim.finki.autocare.bootstrap;
 
 import lombok.extern.slf4j.Slf4j;
+import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -20,6 +22,8 @@ import java.util.List;
  * <ul>
  *   <li>Always: makes sure the one admin account exists. It is never created twice.</li>
  *   <li>Always: fills the preset list of security questions when it is empty.</li>
+ *   <li>Always: fills the car make catalog when it is empty. A catalog with any makes in it is left alone,
+ *       so the admin's own changes stay.</li>
  *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics.
  *       A database that already has users is left alone, so nothing typed in the app is overwritten.</li>
  * </ul>
@@ -59,15 +63,24 @@ public class DataInitializer implements CommandLineRunner {
             "Како се викаше вашата прва учителка или прв учител?",
             "Во кој град се запознаа вашите родители?");
 
+    /** The car make catalog the app starts with, in the brands' own spelling. The admin can change it later. */
+    static final List<String> MAKES = List.of(
+            "Alfa Romeo", "Audi", "BMW", "Chevrolet", "Citroën", "Dacia", "Fiat", "Ford", "Honda", "Hyundai",
+            "Jeep", "Kia", "Land Rover", "Lexus", "Mazda", "Mercedes-Benz", "Mini", "Mitsubishi", "Nissan",
+            "Opel", "Peugeot", "Porsche", "Renault", "Seat", "Škoda", "Suzuki", "Tesla", "Toyota", "Volkswagen",
+            "Volvo", "Zastava");
+
     private final UserRepository userRepository;
     private final SecurityQuestionRepository securityQuestionRepository;
+    private final MakeRepository makeRepository;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
 
     public DataInitializer(UserRepository userRepository, SecurityQuestionRepository securityQuestionRepository,
-                           PasswordEncoder passwordEncoder, Environment environment) {
+                           MakeRepository makeRepository, PasswordEncoder passwordEncoder, Environment environment) {
         this.userRepository = userRepository;
         this.securityQuestionRepository = securityQuestionRepository;
+        this.makeRepository = makeRepository;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
     }
@@ -79,6 +92,7 @@ public class DataInitializer implements CommandLineRunner {
 
         ensureAdminExists();
         ensureSecurityQuestionsExist();
+        ensureMakesExist();
 
         if (emptyDatabase && this.environment.matchesProfiles("dev")) {
             addDemoMechanics();
@@ -100,6 +114,14 @@ public class DataInitializer implements CommandLineRunner {
         }
         this.securityQuestionRepository.saveAll(SECURITY_QUESTIONS.stream().map(SecurityQuestion::new).toList());
         log.info("Added {} security questions", SECURITY_QUESTIONS.size());
+    }
+
+    private void ensureMakesExist() {
+        if (this.makeRepository.count() > 0) {
+            return;
+        }
+        this.makeRepository.saveAll(MAKES.stream().map(Make::new).toList());
+        log.info("Added {} car makes", MAKES.size());
     }
 
     private void addDemoMechanics() {
