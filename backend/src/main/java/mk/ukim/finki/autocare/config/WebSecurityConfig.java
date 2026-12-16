@@ -58,7 +58,8 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/recovery/**").permitAll()
-                        .requestMatchers("/api/users/**", "/api/customers/**", "/api/profile/security-questions")
+                        .requestMatchers("/api/users/**", "/api/customers/**", "/api/vehicles/**",
+                                "/api/profile/security-questions")
                         .hasRole("ADMIN")
                         // The make list is read by everyone; adding, renaming and deleting makes is admin-only.
                         .requestMatchers(HttpMethod.GET, "/api/makes").authenticated()

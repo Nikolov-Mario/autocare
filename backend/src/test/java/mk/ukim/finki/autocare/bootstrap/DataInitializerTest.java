@@ -1,5 +1,6 @@
 package mk.ukim.finki.autocare.bootstrap;
 
+import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.enumerations.Role;
@@ -7,6 +8,7 @@ import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
+import mk.ukim.finki.autocare.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,9 @@ class DataInitializerTest {
     private CustomerRepository customerRepository;
 
     @Mock
+    private VehicleRepository vehicleRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     private final MockEnvironment environment = new MockEnvironment();
@@ -54,7 +59,8 @@ class DataInitializerTest {
     @BeforeEach
     void setUp() {
         this.dataInitializer = new DataInitializer(this.userRepository, this.securityQuestionRepository,
-                this.makeRepository, this.customerRepository, this.passwordEncoder, this.environment);
+                this.makeRepository, this.customerRepository, this.vehicleRepository, this.passwordEncoder,
+                this.environment);
     }
 
     @Test
@@ -63,6 +69,8 @@ class DataInitializerTest {
         when(this.userRepository.count()).thenReturn(0L);
         when(this.userRepository.existsByRole(Role.ROLE_ADMIN)).thenReturn(false);
         when(this.passwordEncoder.encode(anyString())).thenAnswer(call -> "hash:" + call.getArgument(0));
+        // The demo vehicles look up their makes in the catalog.
+        when(this.makeRepository.findAll()).thenReturn(DataInitializer.MAKES.stream().map(Make::new).toList());
 
         this.dataInitializer.run();
 

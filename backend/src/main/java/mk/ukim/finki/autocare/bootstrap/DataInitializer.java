@@ -1,14 +1,17 @@
 package mk.ukim.finki.autocare.bootstrap;
 
 import lombok.extern.slf4j.Slf4j;
+import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
+import mk.ukim.finki.autocare.repository.VehicleRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
@@ -17,6 +20,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Runs at every startup.
@@ -25,7 +31,8 @@ import java.util.List;
  *   <li>Always: fills the preset list of security questions when it is empty.</li>
  *   <li>Always: fills the car make catalog when it is empty. A catalog with any makes in it is left alone,
  *       so the admin's own changes stay.</li>
- *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics and the demo customers.
+ *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics, the demo customers and
+ *       their vehicles.
  *       A database that already has users is left alone, so nothing typed in the app is overwritten.</li>
  * </ul>
  * The demo logins are listed in the root README.md.
@@ -75,16 +82,19 @@ public class DataInitializer implements CommandLineRunner {
     private final SecurityQuestionRepository securityQuestionRepository;
     private final MakeRepository makeRepository;
     private final CustomerRepository customerRepository;
+    private final VehicleRepository vehicleRepository;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
 
     public DataInitializer(UserRepository userRepository, SecurityQuestionRepository securityQuestionRepository,
                            MakeRepository makeRepository, CustomerRepository customerRepository,
-                           PasswordEncoder passwordEncoder, Environment environment) {
+                           VehicleRepository vehicleRepository, PasswordEncoder passwordEncoder,
+                           Environment environment) {
         this.userRepository = userRepository;
         this.securityQuestionRepository = securityQuestionRepository;
         this.makeRepository = makeRepository;
         this.customerRepository = customerRepository;
+        this.vehicleRepository = vehicleRepository;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
     }
@@ -100,7 +110,7 @@ public class DataInitializer implements CommandLineRunner {
 
         if (emptyDatabase && this.environment.matchesProfiles("dev")) {
             addDemoMechanics();
-            addDemoCustomers();
+            addDemoCustomersAndVehicles();
         }
     }
 
@@ -139,8 +149,20 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Added {} demo mechanics", DEMO_MECHANICS.size());
     }
 
-    private void addDemoCustomers() {
-        this.customerRepository.saveAll(DemoCustomers.ALL.stream().map(DemoCustomers.DemoCustomer::toCustomer).toList());
-        log.info("Added {} demo customers", DemoCustomers.ALL.size());
+    /** The demo vehicles name their owners by phone and their makes by name, from the lists just saved. */
+    private void addDemoCustomersAndVehicles() {
+        List<Customer> customers = DemoCustomers.ALL.stream().map(DemoCustomers.DemoCustomer::toCustomer).toList();
+        this.customerRepository.saveAll(customers);
+        log.info("Added {} demo customers", customers.size());
+
+        Map<String, Customer> customersByPhone = customers.stream()
+                .collect(Collectors.toMap(Customer::getPhone, Function.identity()));
+        Map<String, Make> makesByName = this.makeRepository.findAll().stream()
+                .collect(Collectors.toMap(Make::getName, Function.identity()));
+        List<Vehicle> vehicles = DemoVehicles.ALL.stream()
+                .map(demo -> demo.toVehicle(makesByName, customersByPhone))
+                .toList();
+        this.vehicleRepository.saveAll(vehicles);
+        log.info("Added {} demo vehicles", vehicles.size());
     }
 }

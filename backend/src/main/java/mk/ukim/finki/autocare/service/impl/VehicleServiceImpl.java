@@ -1,0 +1,230 @@
+package mk.ukim.finki.autocare.service.impl;
+
+import mk.ukim.finki.autocare.model.Customer;
+import mk.ukim.finki.autocare.model.Make;
+import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
+import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
+import mk.ukim.finki.autocare.model.dto.VehicleDto;
+import mk.ukim.finki.autocare.model.dto.VehicleResponse;
+import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
+import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.VinAlreadyExistsException;
+import mk.ukim.finki.autocare.model.exceptions.YearOutOfRangeException;
+import mk.ukim.finki.autocare.model.validation.PlateRules;
+import mk.ukim.finki.autocare.model.validation.VinRules;
+import mk.ukim.finki.autocare.repository.CustomerRepository;
+import mk.ukim.finki.autocare.repository.MakeRepository;
+import mk.ukim.finki.autocare.repository.VehicleRepository;
+import mk.ukim.finki.autocare.service.VehicleService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Year;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Service
+public class VehicleServiceImpl implements VehicleService {
+
+    /** The oldest year a vehicle may have; the newest is next year. */
+    static final int MIN_YEAR = 1950;
+
+    /** The fields the list can be sorted by, and the properties each one sorts on. */
+    private static final Map<String, List<String>> SORT_FIELDS = Map.of(
+            "plate", List.of("plateKey"),
+            "make", List.of("make.name"),
+            "model", List.of("model"),
+            "year", List.of("year"),
+            "owner", List.of("owner.lastName", "owner.firstName"));
+
+    /** The default order, by plate without spaces and dashes, also added after a chosen field. */
+    private static final List<String> DEFAULT_ORDER = List.of("plateKey", "id");
+
+    private final VehicleRepository vehicleRepository;
+    private final MakeRepository makeRepository;
+    private final CustomerRepository customerRepository;
+    private final Clock clock;
+
+    public VehicleServiceImpl(VehicleRepository vehicleRepository, MakeRepository makeRepository,
+                              CustomerRepository customerRepository, Clock clock) {
+        this.vehicleRepository = vehicleRepository;
+        this.makeRepository = makeRepository;
+        this.customerRepository = customerRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<VehicleResponse> findAll(String search, boolean includeInactive, Pageable pageable) {
+        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), order(pageable.getSort()));
+        String text = search == null ? "" : collapseSpaces(search);
+        return this.vehicleRepository.search(containsPattern(PlateRules.searchKey(text)), containsPattern(text),
+                        includeInactive, ordered)
+                .map(VehicleResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VehicleResponse findById(Long id) {
+        return VehicleResponse.from(getVehicle(id));
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse add(NewVehicleDto dto) {
+        Customer owner = getActiveCustomer(dto.ownerId());
+        Vehicle vehicle = new Vehicle();
+        apply(vehicle, dto.fields());
+        vehicle.setOwner(owner);
+        return VehicleResponse.from(this.vehicleRepository.save(vehicle));
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse edit(Long id, VehicleDto dto) {
+        Vehicle vehicle = getVehicle(id);
+        apply(vehicle, dto);
+        return VehicleResponse.from(vehicle);
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse changeOwner(Long id, OwnerChangeDto dto) {
+        Vehicle vehicle = getVehicle(id);
+        vehicle.setOwner(getActiveCustomer(dto.ownerId()));
+        return VehicleResponse.from(vehicle);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        this.vehicleRepository.delete(getVehicle(id));
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse deactivate(Long id) {
+        Vehicle vehicle = getVehicle(id);
+        vehicle.setActive(false);
+        return VehicleResponse.from(vehicle);
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse reactivate(Long id) {
+        Vehicle vehicle = getVehicle(id);
+        vehicle.setActive(true);
+        return VehicleResponse.from(vehicle);
+    }
+
+    private Vehicle getVehicle(Long id) {
+        return this.vehicleRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException(id));
+    }
+
+    /** The customer, who must be active to own a vehicle that is added or moved. */
+    private Customer getActiveCustomer(Long id) {
+        Customer customer = this.customerRepository.findById(id).orElseThrow(() -> new CustomerNotFoundException(id));
+        if (!customer.isActive()) {
+            throw new CustomerInactiveException(customer);
+        }
+        return customer;
+    }
+
+    /**
+     * Checks the year, the make and that no other vehicle has the plate or the VIN, then sets the fields.
+     * Nothing is changed before every check has passed, so a refused edit leaves the vehicle as it was.
+     */
+    private void apply(Vehicle vehicle, VehicleDto dto) {
+        checkYear(dto.year());
+        Make make = this.makeRepository.findById(dto.makeId()).orElseThrow(() -> new MakeNotFoundException(dto.makeId()));
+
+        String plate = PlateRules.normalize(dto.plate());
+        String plateKey = PlateRules.key(plate);
+        Optional<Vehicle> samePlate = vehicle.getId() == null
+                ? this.vehicleRepository.findByPlateKey(plateKey)
+                : this.vehicleRepository.findByPlateKeyAndIdNot(plateKey, vehicle.getId());
+        samePlate.ifPresent(existing -> {
+            throw new PlateAlreadyExistsException(existing);
+        });
+
+        String vin = VinRules.normalize(dto.vin());
+        if (vin != null) {
+            Optional<Vehicle> sameVin = vehicle.getId() == null
+                    ? this.vehicleRepository.findByVin(vin)
+                    : this.vehicleRepository.findByVinAndIdNot(vin, vehicle.getId());
+            sameVin.ifPresent(existing -> {
+                throw new VinAlreadyExistsException(existing);
+            });
+        }
+
+        vehicle.setPlate(plate);
+        vehicle.setPlateKey(plateKey);
+        vehicle.setMake(make);
+        vehicle.setModel(collapseSpaces(dto.model()));
+        vehicle.setYear(dto.year());
+        vehicle.setVin(vin);
+        vehicle.setFuelType(dto.fuelType());
+        vehicle.setNotes(emptyToNull(dto.notes()));
+    }
+
+    /** From 1950 to next year, in the shop's time zone. */
+    private void checkYear(int year) {
+        int nextYear = Year.now(this.clock).getValue() + 1;
+        if (year < MIN_YEAR || year > nextYear) {
+            throw new YearOutOfRangeException(MIN_YEAR, nextYear);
+        }
+    }
+
+    /**
+     * The requested order, refused if it uses a field the list doesn't offer, followed by the default order.
+     * Sorting by owner means by the owner's last name, then first name.
+     */
+    private static Sort order(Sort requested) {
+        List<Sort.Order> orders = new ArrayList<>();
+        for (Sort.Order order : requested) {
+            List<String> properties = SORT_FIELDS.get(order.getProperty());
+            if (properties == null) {
+                throw new SortNotSupportedException(order.getProperty());
+            }
+            properties.forEach(property -> orders.add(new Sort.Order(order.getDirection(), property)));
+        }
+        for (String property : DEFAULT_ORDER) {
+            if (orders.stream().noneMatch(order -> order.getProperty().equals(property))) {
+                orders.add(Sort.Order.asc(property));
+            }
+        }
+        return Sort.by(orders);
+    }
+
+    /** A LIKE pattern that finds the text anywhere, with {@code !} as the escape character: "50%" → "%50!%%". */
+    private static String containsPattern(String text) {
+        String escaped = text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
+    }
+
+    /** "  Golf   Variant " → "Golf Variant" */
+    private static String collapseSpaces(String text) {
+        return text.strip().replaceAll("\\s+", " ");
+    }
+
+    /** Spaces at the ends removed; an empty value is saved as empty ({@code NULL}). */
+    private static String emptyToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String stripped = value.strip();
+        return stripped.isEmpty() ? null : stripped;
+    }
+}
