@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.service;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
+import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,19 @@ public interface VehicleService {
      *                        {@code model}, {@code year} or {@code owner}
      */
     Page<VehicleResponse> findAll(String search, boolean includeInactive, Pageable pageable);
+
+    /**
+     * The plate lookup, for mechanics and the admin alike: no owner and no notes in the results.
+     *
+     * @param plate           part of the plate, ignoring spaces, dashes and upper/lower case ("sk1234" finds
+     *                        "SK 1234 AB"); any other character is matched as typed. Plate only, never the owner's
+     *                        name. With nothing left once spaces and dashes are removed, the page is empty.
+     * @param includeInactive {@code false}: active vehicles only; {@code true}: inactive ones too.
+     *                        An inactive customer's active vehicles are always found.
+     * @param pageable        the page; always sorted by plate without spaces and dashes
+     * @throws mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException when the request asks for any order
+     */
+    Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable);
 
     /** A vehicle with its owner, deactivated ones included. */
     VehicleResponse findById(Long id);

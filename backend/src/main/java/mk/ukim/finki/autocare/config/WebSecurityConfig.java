@@ -58,6 +58,9 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/recovery/**").permitAll()
+                        // The plate lookup has no owner fields, so mechanics may use it; the rest of
+                        // /api/vehicles is admin-only. This rule has to come before that one.
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/lookup").hasAnyRole("ADMIN", "MECHANIC")
                         .requestMatchers("/api/users/**", "/api/customers/**", "/api/vehicles/**",
                                 "/api/profile/security-questions")
                         .hasRole("ADMIN")

@@ -42,4 +42,19 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
                 or lower(concat(v.owner.firstName, ' ', v.owner.lastName)) like lower(:namePattern) escape '!'
                 or lower(concat(v.owner.lastName, ' ', v.owner.firstName)) like lower(:namePattern) escape '!')""")
     Page<Vehicle> search(String platePattern, String namePattern, boolean includeInactive, Pageable pageable);
+
+    /**
+     * The plate lookup, each vehicle with its make. The owner isn't loaded: the lookup never shows it.
+     *
+     * @param platePattern    a LIKE pattern with {@code !} as the escape character, matched against the plate key,
+     *                        for example {@code "%SK1234%"}
+     * @param includeInactive {@code false}: active vehicles only; {@code true}: inactive ones too.
+     *                        The owner's own state doesn't matter.
+     */
+    @EntityGraph(attributePaths = "make")
+    @Query("""
+            select v from Vehicle v
+            where (v.active = true or :includeInactive = true)
+              and v.plateKey like :platePattern escape '!'""")
+    Page<Vehicle> lookup(String platePattern, boolean includeInactive, Pageable pageable);
 }

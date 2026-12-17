@@ -6,6 +6,7 @@ import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
+import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
@@ -52,6 +53,9 @@ public class VehicleServiceImpl implements VehicleService {
     /** The default order, by plate without spaces and dashes, also added after a chosen field. */
     private static final List<String> DEFAULT_ORDER = List.of("plateKey", "id");
 
+    /** The plate lookup's one order: by plate without spaces and dashes. */
+    private static final Sort LOOKUP_ORDER = Sort.by("plateKey", "id");
+
     private final VehicleRepository vehicleRepository;
     private final MakeRepository makeRepository;
     private final CustomerRepository customerRepository;
@@ -73,6 +77,21 @@ public class VehicleServiceImpl implements VehicleService {
         return this.vehicleRepository.search(containsPattern(PlateRules.searchKey(text)), containsPattern(text),
                         includeInactive, ordered)
                 .map(VehicleResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable) {
+        pageable.getSort().stream().findFirst().ifPresent(order -> {
+            throw new SortNotSupportedException(order.getProperty());
+        });
+        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LOOKUP_ORDER);
+        String key = PlateRules.searchKey(plate);
+        if (key.isEmpty()) {
+            return Page.empty(ordered);
+        }
+        return this.vehicleRepository.lookup(containsPattern(key), includeInactive, ordered)
+                .map(VehicleLookupResponse::from);
     }
 
     @Override
