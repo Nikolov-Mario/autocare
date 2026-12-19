@@ -6,14 +6,20 @@ import LoginPage from '@/components/Auth/LoginPage/LoginPage'
 import PasswordRecoveryPage from '@/components/Auth/PasswordRecoveryPage/PasswordRecoveryPage'
 import SecurityQuestionsSetupPage from '@/components/Auth/SecurityQuestionsSetupPage/SecurityQuestionsSetupPage'
 import PlaceholderPage from '@/components/Common/PlaceholderPage/PlaceholderPage'
+import CustomerList from '@/components/Customers/CustomerList/CustomerList'
 import AppLayout from '@/components/Layout/AppLayout/AppLayout'
 import { PAGES } from '@/components/Layout/menu'
+import MakeList from '@/components/Makes/MakeList/MakeList'
 import ProfilePage from '@/components/Profile/ProfilePage/ProfilePage'
 import UsersPage from '@/components/Users/UsersPage/UsersPage'
+import VehiclesPage from '@/components/Vehicles/VehiclesPage/VehiclesPage'
 
 // The pages built so far; the others show a placeholder.
 const SCREENS = {
+  [PAGES.customers.path]: CustomerList,
+  [PAGES.vehicles.path]: VehiclesPage,
   [PAGES.users.path]: UsersPage,
+  [PAGES.makes.path]: MakeList,
   [PAGES.profile.path]: ProfilePage,
 }
 

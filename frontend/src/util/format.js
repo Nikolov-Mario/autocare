@@ -71,3 +71,24 @@ export function formatDateTime(value) {
   const time = formatTime(value)
   return [date, time].filter(Boolean).join(' ')
 }
+
+/**
+ * A stored phone number, grouped for reading: "+38970123456" → "+389 70 123 456" and
+ * "+38923123456" → "+389 2 3123 456". Foreign numbers stay as stored, since each country groups differently.
+ */
+export function formatPhone(phone) {
+  const skopje = /^\+389(2)(\d{4})(\d{3})$/.exec(phone ?? '')
+  const other = /^\+389(\d{2})(\d{3})(\d{3})$/.exec(phone ?? '')
+  const groups = skopje ?? other
+  return groups ? ['+389', ...groups.slice(1)].join(' ') : (phone ?? '')
+}
+
+/** "Ана Петровска" */
+export function fullName(customer) {
+  return customer ? `${customer.firstName} ${customer.lastName}` : ''
+}
+
+/** "Volkswagen Golf, 2015" */
+export function vehicleName(vehicle) {
+  return vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.year}` : ''
+}

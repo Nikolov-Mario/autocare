@@ -30,7 +30,7 @@ Run these in the project folder. Each start command keeps running, so give each 
    backend\mvnw.cmd -f backend spring-boot:run
    ```
 
-3. Start the frontend. Run `npm install` once the first time.
+3. Start the frontend. Run `npm install` the first time, and again after `frontend\package.json` changes.
 
    ```powershell
    cd frontend

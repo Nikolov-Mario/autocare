@@ -14,3 +14,11 @@ export const WORK_ORDER_STATUS_LABELS = {
   CANCELLED: 'Откажан',
   NO_SHOW: 'Не се појави',
 }
+
+export const FUEL_TYPE_LABELS = {
+  PETROL: 'Бензин',
+  DIESEL: 'Дизел',
+  LPG: 'Плин (ТНГ)',
+  HYBRID: 'Хибрид',
+  ELECTRIC: 'Електричен',
+}
