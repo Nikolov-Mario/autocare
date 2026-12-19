@@ -81,9 +81,9 @@ export default function MakeList() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Марка</TableHead>
-              <TableHead className="text-right">Возила</TableHead>
-              <TableHead className="w-12 pr-3">
+              <TableHead className="px-4">Марка</TableHead>
+              <TableHead>Возила</TableHead>
+              <TableHead className="w-12">
                 <span className="sr-only">Дејства</span>
               </TableHead>
             </TableRow>
@@ -91,8 +91,8 @@ export default function MakeList() {
           <TableBody>
             {makes?.map((make) => (
               <TableRow key={make.id}>
-                <TableCell className="pl-4 font-medium wrap-anywhere whitespace-normal">{make.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{make.vehicleCount}</TableCell>
+                <TableCell className="px-4 font-medium wrap-anywhere whitespace-normal">{make.name}</TableCell>
+                <TableCell className="tabular-nums">{make.vehicleCount}</TableCell>
                 <RowMenu name={make.name}>
                   <DropdownMenuItem onSelect={() => openForm(make)}>
                     <Pencil aria-hidden="true" />
@@ -113,7 +113,7 @@ export default function MakeList() {
             ))}
             {!makes?.length && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={3} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={3} className="py-10 text-muted-foreground">
                   {makes || error ? 'Нема записи' : 'Се вчитува…'}
                 </TableCell>
               </TableRow>

@@ -56,10 +56,10 @@ export default function PlateLookup() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Табличка</TableHead>
+              <TableHead className="px-4">Табличка</TableHead>
               <TableHead className="hidden sm:table-cell">Возило</TableHead>
               <TableHead className="hidden sm:table-cell">Гориво</TableHead>
-              <TableHead className="hidden pr-4 lg:table-cell">Број на шасија</TableHead>
+              <TableHead className="hidden px-4 lg:table-cell">Број на шасија</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody aria-busy={list.loading}>
@@ -68,7 +68,7 @@ export default function PlateLookup() {
             ))}
             {records.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-10 text-center whitespace-normal text-muted-foreground">
+                <TableCell colSpan={4} className="py-10 whitespace-normal text-muted-foreground">
                   {!searching && 'Внесете табличка или дел од неа.'}
                   {searching && (list.loading ? 'Се вчитува…' : 'Нема записи')}
                 </TableCell>
@@ -88,8 +88,8 @@ function LookupRow({ vehicle }) {
 
   return (
     <TableRow className={cn(!vehicle.active && 'text-muted-foreground')}>
-      <TableCell className="pl-4 align-top whitespace-normal">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <TableCell className="px-4 whitespace-normal">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           <span className="font-medium whitespace-nowrap">{vehicle.plate}</span>
           {!vehicle.active && <Badge variant="outline">Неактивно</Badge>}
         </div>
@@ -100,9 +100,9 @@ function LookupRow({ vehicle }) {
           <div className="text-xs text-muted-foreground lg:hidden">Шасија: {vehicle.vin}</div>
         )}
       </TableCell>
-      <TableCell className="hidden align-top wrap-anywhere whitespace-normal sm:table-cell">{vehicleName(vehicle)}</TableCell>
-      <TableCell className="hidden align-top sm:table-cell">{fuelType}</TableCell>
-      <TableCell className="hidden pr-4 align-top lg:table-cell">{vehicle.vin}</TableCell>
+      <TableCell className="hidden wrap-anywhere whitespace-normal sm:table-cell">{vehicleName(vehicle)}</TableCell>
+      <TableCell className="hidden sm:table-cell">{fuelType}</TableCell>
+      <TableCell className="hidden px-4 lg:table-cell">{vehicle.vin}</TableCell>
     </TableRow>
   )
 }

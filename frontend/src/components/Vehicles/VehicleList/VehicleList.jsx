@@ -175,13 +175,13 @@ export default function VehicleList() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead field="plate" label="Табличка" compactLabel="Возило" className="pl-4" {...sortProps} />
+              <SortableHead field="plate" label="Табличка" compactLabel="Возило" className="px-4" {...sortProps} />
               <SortableHead field="make" label="Марка" className="hidden lg:table-cell" {...sortProps} />
               <SortableHead field="model" label="Модел" className="hidden lg:table-cell" {...sortProps} />
               <SortableHead field="year" label="Година" className="hidden lg:table-cell" {...sortProps} />
               <TableHead className="hidden lg:table-cell">Гориво</TableHead>
               <SortableHead field="owner" label="Сопственик" className="hidden sm:table-cell" {...sortProps} />
-              <TableHead className="w-12 pr-3">
+              <TableHead className="w-12">
                 <span className="sr-only">Дејства</span>
               </TableHead>
             </TableRow>
@@ -192,7 +192,7 @@ export default function VehicleList() {
             ))}
             {list.records.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-10 text-muted-foreground">
                   {list.loading ? 'Се вчитува…' : 'Нема записи'}
                 </TableCell>
               </TableRow>
@@ -224,12 +224,12 @@ function VehicleRow({ vehicle, onOpen, onEdit, onChangeOwner, onDeactivate, onRe
       onClick={() => onOpen(vehicle.id)}
       className={cn('cursor-pointer', !vehicle.active && 'text-muted-foreground')}
     >
-      <TableCell className="pl-4 align-top whitespace-normal lg:align-middle">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <TableCell className="px-4 whitespace-normal">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           {/* A click anywhere in the row opens the panel; the button makes that reachable with the keyboard. */}
           <button
             type="button"
-            className="cursor-pointer rounded-sm text-left font-medium whitespace-nowrap outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="cursor-pointer rounded-sm font-medium whitespace-nowrap outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {vehicle.plate}
           </button>
@@ -246,7 +246,7 @@ function VehicleRow({ vehicle, onOpen, onEdit, onChangeOwner, onDeactivate, onRe
       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">{vehicle.model}</TableCell>
       <TableCell className="hidden tabular-nums lg:table-cell">{vehicle.year}</TableCell>
       <TableCell className="hidden lg:table-cell">{fuelType}</TableCell>
-      <TableCell className="hidden align-top whitespace-normal sm:table-cell lg:align-middle">
+      <TableCell className="hidden whitespace-normal sm:table-cell">
         <Owner owner={vehicle.owner} />
       </TableCell>
       <RowMenu name={vehicle.plate}>
@@ -282,7 +282,7 @@ function VehicleRow({ vehicle, onOpen, onEdit, onChangeOwner, onDeactivate, onRe
 function Owner({ owner }) {
   return (
     <>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
+      <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 wrap-anywhere">
         {fullName(owner)}
         {!owner.active && <Badge variant="outline">Неактивен</Badge>}
       </span>

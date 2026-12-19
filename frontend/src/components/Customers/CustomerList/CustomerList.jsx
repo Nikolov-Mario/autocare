@@ -170,12 +170,12 @@ export default function CustomerList() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead field="lastName" label="Презиме" compactLabel="Клиент" className="pl-4" {...sortProps} />
+              <SortableHead field="lastName" label="Презиме" compactLabel="Клиент" className="px-4" {...sortProps} />
               <SortableHead field="firstName" label="Име" className="hidden lg:table-cell" {...sortProps} />
               <SortableHead field="phone" label="Телефон" className="hidden sm:table-cell" {...sortProps} />
               <SortableHead field="email" label="Е-пошта" className="hidden lg:table-cell" {...sortProps} />
-              <TableHead className="text-right">Возила</TableHead>
-              <TableHead className="w-12 pr-3">
+              <TableHead>Возила</TableHead>
+              <TableHead className="w-12">
                 <span className="sr-only">Дејства</span>
               </TableHead>
             </TableRow>
@@ -186,7 +186,7 @@ export default function CustomerList() {
             ))}
             {list.records.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-10 text-muted-foreground">
                   {list.loading ? 'Се вчитува…' : 'Нема записи'}
                 </TableCell>
               </TableRow>
@@ -229,12 +229,12 @@ function CustomerRow({ customer, onOpen, onEdit, onDeactivate, onReactivate, onD
       onClick={() => onOpen(customer.id)}
       className={cn('cursor-pointer', !customer.active && 'text-muted-foreground')}
     >
-      <TableCell className="pl-4 whitespace-normal">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <TableCell className="px-4 whitespace-normal">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           {/* A click anywhere in the row opens the panel; the button makes that reachable with the keyboard. */}
           <button
             type="button"
-            className="cursor-pointer rounded-sm text-left font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="cursor-pointer rounded-sm font-medium wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {customer.lastName}
             <span className="lg:sr-only"> {customer.firstName}</span>
@@ -246,7 +246,7 @@ function CustomerRow({ customer, onOpen, onEdit, onDeactivate, onReactivate, onD
       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">{customer.firstName}</TableCell>
       <TableCell className="hidden sm:table-cell">{formatPhone(customer.phone)}</TableCell>
       <TableCell className="hidden max-w-60 truncate lg:table-cell">{customer.email}</TableCell>
-      <TableCell className="text-right tabular-nums">{customer.vehicleCount}</TableCell>
+      <TableCell className="tabular-nums">{customer.vehicleCount}</TableCell>
       <RowMenu name={fullName(customer)}>
         <DropdownMenuItem onSelect={() => onEdit(customer)}>
           <Pencil aria-hidden="true" />

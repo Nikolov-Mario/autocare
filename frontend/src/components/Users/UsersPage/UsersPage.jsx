@@ -147,12 +147,12 @@ export default function UsersPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Име</TableHead>
+              <TableHead className="px-4">Име</TableHead>
               <TableHead className="hidden sm:table-cell">Корисничко име</TableHead>
               {/* From md up the menu takes the left side, so the role column waits for lg. */}
               <TableHead className="hidden lg:table-cell">Улога</TableHead>
               <TableHead>Статус</TableHead>
-              <TableHead className="w-12 pr-4">
+              <TableHead className="w-12">
                 <span className="sr-only">Дејства</span>
               </TableHead>
             </TableRow>
@@ -176,7 +176,7 @@ export default function UsersPage() {
             ))}
             {users.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-10 text-muted-foreground">
                   {loading ? 'Се вчитува…' : 'Нема записи'}
                 </TableCell>
               </TableRow>
@@ -211,8 +211,8 @@ function UserRow({ user, onEdit, onResetPassword, onDeactivate, onReactivate }) 
 
   return (
     <TableRow className={cn(!user.active && 'text-muted-foreground')}>
-      <TableCell className="pl-4 whitespace-normal">
-        <div className="flex items-center gap-1.5 font-medium">
+      <TableCell className="px-4 whitespace-normal">
+        <div className="flex items-center justify-center gap-1.5 font-medium">
           {user.name}
           {isAdmin && (
             <span className="lg:hidden">
@@ -233,7 +233,7 @@ function UserRow({ user, onEdit, onResetPassword, onDeactivate, onReactivate }) 
       <TableCell>
         {user.active ? <Badge variant="secondary">Активен</Badge> : <Badge variant="outline">Неактивен</Badge>}
       </TableCell>
-      <TableCell className="pr-4 text-right">
+      <TableCell>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm">
