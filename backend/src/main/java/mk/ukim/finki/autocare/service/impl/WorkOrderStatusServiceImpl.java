@@ -1,0 +1,124 @@
+package mk.ukim.finki.autocare.service.impl;
+
+import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
+import mk.ukim.finki.autocare.model.dto.StatusChangeDto;
+import mk.ukim.finki.autocare.model.dto.WorkOrderStatusResponse;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.MechanicRequiredException;
+import mk.ukim.finki.autocare.model.exceptions.StatusMoveAdminOnlyException;
+import mk.ukim.finki.autocare.model.exceptions.StatusMoveNotAllowedException;
+import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.WorkDoneRequiredException;
+import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotAssignedToYouException;
+import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.WorkOrderStatusChangedException;
+import mk.ukim.finki.autocare.repository.UserRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderStatusChangeRepository;
+import mk.ukim.finki.autocare.service.WorkOrderStatusService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+
+@Service
+public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
+
+    private final WorkOrderRepository workOrderRepository;
+    private final WorkOrderStatusChangeRepository statusChangeRepository;
+    private final UserRepository userRepository;
+    private final Clock clock;
+
+    public WorkOrderStatusServiceImpl(WorkOrderRepository workOrderRepository,
+                                      WorkOrderStatusChangeRepository statusChangeRepository,
+                                      UserRepository userRepository, Clock clock) {
+        this.workOrderRepository = workOrderRepository;
+        this.statusChangeRepository = statusChangeRepository;
+        this.userRepository = userRepository;
+        this.clock = clock;
+    }
+
+    /**
+     * Whose work order it is comes first, so a mechanic learns nothing about someone else's, not even its status.
+     * The outdated screen comes before the move itself: the admin's "parts arrived" on a work order that has been
+     * completed since would otherwise reopen it.
+     */
+    @Override
+    @Transactional
+    public WorkOrderStatusResponse changeStatus(Long id, Long userId, StatusChangeDto dto) {
+        User user = this.userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        WorkOrder workOrder = this.workOrderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new WorkOrderNotFoundException(id));
+
+        if (!user.isAdmin() && !isAssignedTo(workOrder, user)) {
+            throw new WorkOrderNotAssignedToYouException();
+        }
+        if (workOrder.getStatus() != dto.fromStatus()) {
+            throw new WorkOrderStatusChangedException(workOrder);
+        }
+        StatusMove move = StatusMove.between(dto.fromStatus(), dto.status())
+                .orElseThrow(() -> new StatusMoveNotAllowedException(dto.fromStatus(), dto.status()));
+        if (move.isAdminOnly() && !user.isAdmin()) {
+            throw new StatusMoveAdminOnlyException(dto.fromStatus(), dto.status());
+        }
+
+        Instant now = Instant.now(this.clock);
+        switch (move) {
+            case COMPLETE -> complete(workOrder, now);
+            case REOPEN -> checkCanReopen(workOrder);
+            default -> {
+                // The other moves change only the status.
+            }
+        }
+        workOrder.setStatus(dto.status());
+        log(workOrder, dto.fromStatus(), user, now);
+        return WorkOrderStatusResponse.from(workOrder);
+    }
+
+    @Override
+    @Transactional
+    public void startLog(WorkOrder workOrder, User createdBy) {
+        log(workOrder, null, createdBy, Instant.now(this.clock));
+    }
+
+    /** Needs "work done" and a mechanic. The completion time is set only the first time, so a correction keeps it. */
+    private static void complete(WorkOrder workOrder, Instant now) {
+        if (workOrder.getWorkDone() == null || workOrder.getWorkDone().isBlank()) {
+            throw new WorkDoneRequiredException();
+        }
+        if (workOrder.getMechanic() == null) {
+            throw new MechanicRequiredException();
+        }
+        if (workOrder.getCompletedAt() == null) {
+            workOrder.setCompletedAt(now);
+        }
+    }
+
+    /**
+     * An inactive vehicle or customer never has a car in the shop. The customer is the one the work was done for,
+     * who may not own the vehicle any more. The mechanic stays, even one deactivated since.
+     */
+    private static void checkCanReopen(WorkOrder workOrder) {
+        if (!workOrder.getVehicle().isActive()) {
+            throw new VehicleInactiveException(workOrder.getVehicle());
+        }
+        if (!workOrder.getCustomer().isActive()) {
+            throw new CustomerInactiveException(workOrder.getCustomer(), null);
+        }
+    }
+
+    private static boolean isAssignedTo(WorkOrder workOrder, User user) {
+        return workOrder.getMechanic() != null && workOrder.getMechanic().getId().equals(user.getId());
+    }
+
+    /** Adds a line to the status log: from {@code from}, {@code null} on the first line, to the current status. */
+    private void log(WorkOrder workOrder, WorkOrderStatus from, User changedBy, Instant changedAt) {
+        this.statusChangeRepository.save(
+                new WorkOrderStatusChange(workOrder, from, workOrder.getStatus(), changedBy, changedAt));
+    }
+}
