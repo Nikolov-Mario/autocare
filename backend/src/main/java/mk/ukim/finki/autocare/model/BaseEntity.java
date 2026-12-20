@@ -20,7 +20,8 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 
 /**
- * Every entity extends this: the id, plus who created the record and who last changed it, and when.
+ * Every entity extends this, except {@link WorkOrderStatusChange}, which has its own "changed by" and "changed at".
+ * It holds the id, plus who created the record and who last changed it, and when.
  * <p>
  * The audit fields are filled in automatically from the logged-in user (see JpaAuditingConfig).
  * Records created at startup (the admin account, fixed data, demo data) have no user.
