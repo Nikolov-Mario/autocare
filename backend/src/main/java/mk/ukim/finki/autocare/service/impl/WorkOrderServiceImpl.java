@@ -5,8 +5,10 @@ import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
+import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.PartLineDto;
+import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
@@ -22,6 +24,7 @@ import mk.ukim.finki.autocare.model.exceptions.WorkOrderEditedException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotAssignedToYouException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderReadOnlyException;
+import mk.ukim.finki.autocare.model.validation.PlateRules;
 import mk.ukim.finki.autocare.repository.PartLineRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import mk.ukim.finki.autocare.repository.VehicleRepository;
@@ -34,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +72,18 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         this.userRepository = userRepository;
         this.workOrderStatusService = workOrderStatusService;
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkOrderCardResponse> findBoard(Long mechanicId, boolean unassigned, String search) {
+        return onBoard(mechanicId, unassigned, search).stream().map(WorkOrderCardResponse::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MyWorkOrderCardResponse> findMine(Long userId) {
+        return onBoard(userId, false, null).stream().map(MyWorkOrderCardResponse::from).toList();
     }
 
     @Override
@@ -130,6 +147,12 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         checkUnfinishedInShop(workOrder);
         workOrder.setMechanic(dto.mechanicId() == null ? null : getActiveMechanic(dto.mechanicId()));
         return detail(workOrder);
+    }
+
+    private List<WorkOrder> onBoard(Long mechanicId, boolean unassigned, String plate) {
+        Instant startOfToday = LocalDate.now(this.clock).atStartOfDay(this.clock.getZone()).toInstant();
+        return this.workOrderRepository.findOnBoard(WorkOrderStatus.IN_SHOP, startOfToday, mechanicId, unassigned,
+                LikePatterns.contains(PlateRules.searchKey(plate)));
     }
 
     /**

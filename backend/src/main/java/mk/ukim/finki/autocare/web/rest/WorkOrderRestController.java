@@ -3,8 +3,10 @@ package mk.ukim.finki.autocare.web.rest;
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
+import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.StatusChangeDto;
+import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
@@ -19,7 +21,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Work orders, for the admin and for mechanics. Which work orders a mechanic may open and change, and how, is checked
@@ -36,6 +41,28 @@ public class WorkOrderRestController {
     public WorkOrderRestController(WorkOrderService workOrderService, WorkOrderStatusService workOrderStatusService) {
         this.workOrderService = workOrderService;
         this.workOrderStatusService = workOrderStatusService;
+    }
+
+    /**
+     * {@code GET /api/work-orders/board?mechanicId=2&search=sk1234}: the cards of the admin's board, the newest arrival
+     * first, all of them at once. Admin only. {@code unassigned=true} instead of {@code mechanicId} gives the ones
+     * without a mechanic. The search matches part of the plate, spaces and dashes ignored.
+     */
+    @GetMapping("/board")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<WorkOrderCardResponse> findBoard(@RequestParam(required = false) Long mechanicId,
+                                                 @RequestParam(defaultValue = "false") boolean unassigned,
+                                                 @RequestParam(required = false) String search) {
+        return this.workOrderService.findBoard(mechanicId, unassigned, search);
+    }
+
+    /**
+     * {@code GET /api/work-orders/mine}: the cards of the logged-in user's own board, the newest arrival first, with
+     * the customer's name and phone.
+     */
+    @GetMapping("/mine")
+    public List<MyWorkOrderCardResponse> findMine(@AuthenticationPrincipal User user) {
+        return this.workOrderService.findMine(user.getId());
     }
 
     /**

@@ -1,13 +1,36 @@
 package mk.ukim.finki.autocare.service;
 
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
+import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
+import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
 
+import java.util.List;
+
 /** The shop's work orders. Their status is changed only through {@link WorkOrderStatusService}. */
 public interface WorkOrderService {
+
+    /**
+     * The admin's board: the unfinished work orders in the shop and the ones completed today, never a cancelled one.
+     * "Completed today" goes by the last move to completed, so an old work order that was reopened and completed again
+     * today is there too. The car that came in last is first. The filter and the search work together.
+     *
+     * @param mechanicId only this person's work orders, the admin's own included; {@code null} for everyone's
+     * @param unassigned {@code true}: only the work orders without a mechanic
+     * @param search     part of the plate, spaces and dashes ignored; empty or {@code null} for every plate
+     */
+    List<WorkOrderCardResponse> findBoard(Long mechanicId, boolean unassigned, String search);
+
+    /**
+     * The user's own board: as {@link #findBoard}, but only the work orders assigned to them, with the customer's name
+     * and phone.
+     *
+     * @param userId the logged-in user
+     */
+    List<MyWorkOrderCardResponse> findMine(Long userId);
 
     /**
      * Opens a work order for a car that came in without a booking. It starts as open, for the vehicle's current

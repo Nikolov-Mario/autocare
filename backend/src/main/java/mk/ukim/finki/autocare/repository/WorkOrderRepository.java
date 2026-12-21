@@ -4,12 +4,15 @@ import jakarta.persistence.LockModeType;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -46,4 +49,35 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             order by arrival.changedAt desc, earlier.id desc
             limit 1""")
     Optional<Integer> findLastRecordedMileage(WorkOrder workOrder);
+
+    /**
+     * The work orders on the boards, each with its vehicle, customer and mechanic: the ones in the shop, and the ones
+     * completed today. The car that came in last is first; it came in at the status log's one line to {@code OPEN}.
+     * <p>
+     * "Completed today" also comes from the status log. The completion time can't tell, because an old work order that
+     * is reopened and completed again keeps its first one.
+     *
+     * @param inShop       the statuses of the work orders in the shop
+     * @param startOfToday when today began in the shop's time zone
+     * @param mechanicId   only this person's work orders, or {@code null} for everyone's
+     * @param unassigned   {@code true}: only the work orders without a mechanic
+     * @param platePattern a LIKE pattern with {@code !} as the escape character, matched against the plate key, for
+     *                     example {@code "%SK1234%"}; {@code "%%"} matches every plate
+     */
+    @EntityGraph(attributePaths = {"vehicle.make", "customer", "mechanic"})
+    @Query("""
+            select w from WorkOrder w
+            join WorkOrderStatusChange arrival on arrival.workOrder = w and arrival.toStatus = OPEN
+            where (w.status in :inShop
+                or (w.status = COMPLETED and exists (
+                    select 1 from WorkOrderStatusChange completion
+                    where completion.workOrder = w
+                      and completion.toStatus = COMPLETED
+                      and completion.changedAt >= :startOfToday)))
+              and (:mechanicId is null or w.mechanic.id = :mechanicId)
+              and (:unassigned = false or w.mechanic is null)
+              and w.vehicle.plateKey like :platePattern escape '!'
+            order by arrival.changedAt desc, w.id desc""")
+    List<WorkOrder> findOnBoard(Collection<WorkOrderStatus> inShop, Instant startOfToday, Long mechanicId,
+                                boolean unassigned, String platePattern);
 }

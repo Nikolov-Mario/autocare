@@ -47,8 +47,8 @@ public class CustomerServiceImpl implements CustomerService {
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), order(pageable.getSort()));
         String text = search == null ? "" : collapseSpaces(search);
         String phone = PhoneRules.searchText(text);
-        Page<Customer> customers = this.customerRepository.search(containsPattern(text), phone != null,
-                phone == null ? "" : containsPattern(phone), includeInactive, ordered);
+        Page<Customer> customers = this.customerRepository.search(LikePatterns.contains(text), phone != null,
+                phone == null ? "" : LikePatterns.contains(phone), includeInactive, ordered);
 
         List<Long> ids = customers.map(Customer::getId).getContent();
         Map<Long, Long> vehicleCounts = ids.isEmpty() ? Map.of()
@@ -149,12 +149,6 @@ public class CustomerServiceImpl implements CustomerService {
             }
         }
         return Sort.by(orders);
-    }
-
-    /** A LIKE pattern that finds the text anywhere, with {@code !} as the escape character: "50%" → "%50!%%". */
-    private static String containsPattern(String text) {
-        String escaped = text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return "%" + escaped + "%";
     }
 
     /** "  Ана   Петровска " → "Ана Петровска" */

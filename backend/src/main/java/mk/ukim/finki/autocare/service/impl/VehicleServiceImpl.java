@@ -77,8 +77,8 @@ public class VehicleServiceImpl implements VehicleService {
     public Page<VehicleResponse> findAll(String search, boolean includeInactive, Pageable pageable) {
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), order(pageable.getSort()));
         String text = search == null ? "" : collapseSpaces(search);
-        return this.vehicleRepository.search(containsPattern(PlateRules.searchKey(text)), containsPattern(text),
-                        includeInactive, ordered)
+        return this.vehicleRepository.search(LikePatterns.contains(PlateRules.searchKey(text)),
+                        LikePatterns.contains(text), includeInactive, ordered)
                 .map(VehicleResponse::from);
     }
 
@@ -90,7 +90,7 @@ public class VehicleServiceImpl implements VehicleService {
         if (key.isEmpty()) {
             return Page.empty(ordered);
         }
-        return this.vehicleRepository.lookup(containsPattern(key), includeInactive, ordered)
+        return this.vehicleRepository.lookup(LikePatterns.contains(key), includeInactive, ordered)
                 .map(VehicleLookupResponse::from);
     }
 
@@ -100,7 +100,7 @@ public class VehicleServiceImpl implements VehicleService {
         Pageable ordered = inPlateOrder(pageable);
         String text = search == null ? "" : collapseSpaces(search);
         Page<Vehicle> vehicles = this.vehicleRepository.searchForWorkOrder(
-                containsPattern(PlateRules.searchKey(text)), containsPattern(text), ordered);
+                LikePatterns.contains(PlateRules.searchKey(text)), LikePatterns.contains(text), ordered);
         Set<Long> inShop = this.vehicleRepository.findIdsWithWorkOrderIn(
                 vehicles.map(Vehicle::getId).getContent(), WorkOrderStatus.IN_SHOP);
         return vehicles.map(vehicle -> VehicleChoiceResponse.from(vehicle, inShop.contains(vehicle.getId())));
@@ -245,12 +245,6 @@ public class VehicleServiceImpl implements VehicleService {
             }
         }
         return Sort.by(orders);
-    }
-
-    /** A LIKE pattern that finds the text anywhere, with {@code !} as the escape character: "50%" → "%50!%%". */
-    private static String containsPattern(String text) {
-        String escaped = text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return "%" + escaped + "%";
     }
 
     /** "  Golf   Variant " → "Golf Variant" */
