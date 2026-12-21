@@ -55,7 +55,7 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
         WorkOrder workOrder = this.workOrderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new WorkOrderNotFoundException(id));
 
-        if (!user.isAdmin() && !isAssignedTo(workOrder, user)) {
+        if (!user.isAdmin() && !workOrder.isAssignedTo(user)) {
             throw new WorkOrderNotAssignedToYouException();
         }
         if (workOrder.getStatus() != dto.fromStatus()) {
@@ -110,10 +110,6 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
         if (!workOrder.getCustomer().isActive()) {
             throw new CustomerInactiveException(workOrder.getCustomer(), null);
         }
-    }
-
-    private static boolean isAssignedTo(WorkOrder workOrder, User user) {
-        return workOrder.getMechanic() != null && workOrder.getMechanic().getId().equals(user.getId());
     }
 
     /** Adds a line to the status log: from {@code from}, {@code null} on the first line, to the current status. */

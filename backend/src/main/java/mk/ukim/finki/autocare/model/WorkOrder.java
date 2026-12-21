@@ -12,6 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -68,10 +69,22 @@ public class WorkOrder extends BaseEntity {
     /** When the work was first completed. Reopening and completing it again doesn't change this. */
     private Instant completedAt;
 
+    /**
+     * How many times the work done, parts, mileage or notes have been changed. A form that was loaded before the
+     * last change is recognised by it. Status moves and a change of mechanic don't count.
+     */
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private int editVersion;
+
     public WorkOrder(Vehicle vehicle, Customer customer, WorkOrderStatus status, String reason) {
         this.vehicle = vehicle;
         this.customer = customer;
         this.status = status;
         this.reason = reason;
+    }
+
+    public boolean isAssignedTo(User user) {
+        return this.mechanic != null && this.mechanic.getId().equals(user.getId());
     }
 }

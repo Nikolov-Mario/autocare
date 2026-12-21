@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.service;
 
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
+import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
 import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
@@ -39,6 +40,16 @@ public interface VehicleService {
      * @throws mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException when the request asks for any order
      */
     Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable);
+
+    /**
+     * The vehicles a work order can be opened for: the active ones with an active owner. A car that's already in the
+     * shop is there too, marked.
+     *
+     * @param search   part of the plate or of the owner's name, as in the vehicles list; empty for every such vehicle
+     * @param pageable the page; always sorted by plate without spaces and dashes
+     * @throws mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException when the request asks for any order
+     */
+    Page<VehicleChoiceResponse> findForWorkOrder(String search, Pageable pageable);
 
     /** A vehicle with its owner, deactivated ones included. */
     VehicleResponse findById(Long id);

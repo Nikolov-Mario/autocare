@@ -5,9 +5,11 @@ import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
+import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
 import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class VehicleServiceImpl implements VehicleService {
@@ -53,8 +56,8 @@ public class VehicleServiceImpl implements VehicleService {
     /** The default order, by plate without spaces and dashes, also added after a chosen field. */
     private static final List<String> DEFAULT_ORDER = List.of("plateKey", "id");
 
-    /** The plate lookup's one order: by plate without spaces and dashes. */
-    private static final Sort LOOKUP_ORDER = Sort.by("plateKey", "id");
+    /** The one order of the plate lookup and of the vehicles for a work order: by plate without spaces and dashes. */
+    private static final Sort PLATE_ORDER = Sort.by("plateKey", "id");
 
     private final VehicleRepository vehicleRepository;
     private final MakeRepository makeRepository;
@@ -82,16 +85,25 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional(readOnly = true)
     public Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable) {
-        pageable.getSort().stream().findFirst().ifPresent(order -> {
-            throw new SortNotSupportedException(order.getProperty());
-        });
-        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), LOOKUP_ORDER);
+        Pageable ordered = inPlateOrder(pageable);
         String key = PlateRules.searchKey(plate);
         if (key.isEmpty()) {
             return Page.empty(ordered);
         }
         return this.vehicleRepository.lookup(containsPattern(key), includeInactive, ordered)
                 .map(VehicleLookupResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<VehicleChoiceResponse> findForWorkOrder(String search, Pageable pageable) {
+        Pageable ordered = inPlateOrder(pageable);
+        String text = search == null ? "" : collapseSpaces(search);
+        Page<Vehicle> vehicles = this.vehicleRepository.searchForWorkOrder(
+                containsPattern(PlateRules.searchKey(text)), containsPattern(text), ordered);
+        Set<Long> inShop = this.vehicleRepository.findIdsWithWorkOrderIn(
+                vehicles.map(Vehicle::getId).getContent(), WorkOrderStatus.IN_SHOP);
+        return vehicles.map(vehicle -> VehicleChoiceResponse.from(vehicle, inShop.contains(vehicle.getId())));
     }
 
     @Override
@@ -204,6 +216,14 @@ public class VehicleServiceImpl implements VehicleService {
         if (year < MIN_YEAR || year > nextYear) {
             throw new YearOutOfRangeException(MIN_YEAR, nextYear);
         }
+    }
+
+    /** The requested page, for a list that is always sorted by plate: any other order is refused. */
+    private static Pageable inPlateOrder(Pageable pageable) {
+        pageable.getSort().stream().findFirst().ifPresent(order -> {
+            throw new SortNotSupportedException(order.getProperty());
+        });
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), PLATE_ORDER);
     }
 
     /**

@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.repository;
 
 import jakarta.persistence.LockModeType;
 import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -10,7 +11,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
@@ -67,4 +70,21 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
             where (v.active = true or :includeInactive = true)
               and v.plateKey like :platePattern escape '!'""")
     Page<Vehicle> lookup(String platePattern, boolean includeInactive, Pageable pageable);
+
+    /**
+     * The vehicles a work order can be opened for: active, with an active owner. The patterns are the same as in
+     * {@link #search}.
+     */
+    @EntityGraph(attributePaths = {"make", "owner"})
+    @Query("""
+            select v from Vehicle v
+            where v.active = true and v.owner.active = true
+              and (v.plateKey like :platePattern escape '!'
+                or lower(concat(v.owner.firstName, ' ', v.owner.lastName)) like lower(:namePattern) escape '!'
+                or lower(concat(v.owner.lastName, ' ', v.owner.firstName)) like lower(:namePattern) escape '!')""")
+    Page<Vehicle> searchForWorkOrder(String platePattern, String namePattern, Pageable pageable);
+
+    /** Which of these vehicles have a work order in one of these statuses. */
+    @Query("select distinct w.vehicle.id from WorkOrder w where w.vehicle.id in :vehicleIds and w.status in :statuses")
+    Set<Long> findIdsWithWorkOrderIn(Collection<Long> vehicleIds, Collection<WorkOrderStatus> statuses);
 }

@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.web.rest;
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
+import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
 import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
@@ -63,6 +64,17 @@ public class VehicleRestController {
                                                     @RequestParam(defaultValue = "false") boolean includeInactive,
                                                     @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(this.vehicleService.lookup(plate, includeInactive, pageable));
+    }
+
+    /**
+     * {@code GET /api/vehicles/for-work-order?search=sk1234&page=0}: the vehicles a work order can be opened for,
+     * active ones with an active owner. A car that's already in the shop is there too, marked. The search is the same
+     * as in the vehicles list. 20 per page, always sorted by plate; any {@code sort} is refused.
+     */
+    @GetMapping("/for-work-order")
+    public PagedModel<VehicleChoiceResponse> findForWorkOrder(@RequestParam(required = false) String search,
+                                                              @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(this.vehicleService.findForWorkOrder(search, pageable));
     }
 
     @GetMapping("/{id}")

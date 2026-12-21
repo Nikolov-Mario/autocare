@@ -67,8 +67,9 @@ public class WebSecurityConfig {
                         // The make list is read by everyone; adding, renaming and deleting makes is admin-only.
                         .requestMatchers(HttpMethod.GET, "/api/makes").authenticated()
                         .requestMatchers("/api/makes/**").hasRole("ADMIN")
-                        // Walk-ins are admin-only; mechanics use the rest of /api/work-orders for their own jobs.
-                        .requestMatchers("/api/work-orders/add").hasRole("ADMIN")
+                        // Walk-ins and assigning are admin-only; mechanics use the rest of /api/work-orders for
+                        // their own jobs.
+                        .requestMatchers("/api/work-orders/add", "/api/work-orders/*/assign").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

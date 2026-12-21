@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
+import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
@@ -26,6 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -71,6 +73,12 @@ public class UserServiceImpl implements UserService {
                 ? this.userRepository.findAll(ordered)
                 : this.userRepository.findByNameContainingIgnoreCaseOrUsernameContainingIgnoreCase(text, text, ordered);
         return users.map(UserResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MechanicResponse> findAssignable() {
+        return this.userRepository.findByActiveTrue(LIST_ORDER).stream().map(MechanicResponse::from).toList();
     }
 
     @Override

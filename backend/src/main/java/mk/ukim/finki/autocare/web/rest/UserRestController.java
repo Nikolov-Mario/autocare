@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.web.rest;
 
 import jakarta.validation.Valid;
+import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.UserDto;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /** The users screen: the admin manages the mechanics' accounts. Admin only. */
 @RestController
 @RequestMapping("/api/users")
@@ -36,6 +39,15 @@ public class UserRestController {
     public PagedModel<UserResponse> findAll(@RequestParam(required = false) String search,
                                             @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(this.userService.findAll(search, pageable));
+    }
+
+    /**
+     * {@code GET /api/users/assignable}: everyone a work order can be assigned to, the active mechanics and the admin,
+     * for the mechanic picker. One list, the admin first, then by name.
+     */
+    @GetMapping("/assignable")
+    public List<MechanicResponse> findAssignable() {
+        return this.userService.findAssignable();
     }
 
     @PostMapping("/add")

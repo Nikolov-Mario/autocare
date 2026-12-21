@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.service;
 
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.CurrentUserResponse;
+import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserService extends UserDetailsService {
@@ -26,6 +28,9 @@ public interface UserService extends UserDetailsService {
 
     /** The users list: the admin first, then by name; {@code search} matches part of the name or username. */
     Page<UserResponse> findAll(String search, Pageable pageable);
+
+    /** Who a work order can be assigned to: the active mechanics and the admin, in the same order. Not paginated. */
+    List<MechanicResponse> findAssignable();
 
     UserResponse addMechanic(NewMechanicDto dto);
 

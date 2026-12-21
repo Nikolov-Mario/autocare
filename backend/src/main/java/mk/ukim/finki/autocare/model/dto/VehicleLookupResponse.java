@@ -4,8 +4,8 @@ import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.enumerations.FuelType;
 
 /**
- * A vehicle as the plate lookup shows it, to mechanics and the admin alike. It has no owner fields at all, and
- * no notes, because the admin writes them and they can mention the owner.
+ * A vehicle as the plate lookup and the work order's page show it, to mechanics and the admin alike. It has no
+ * owner fields at all, and no notes, because the admin writes them and they can mention the owner.
  *
  * @param plate    upper case, as stored, for example "SK 1234 AB"
  * @param make     the make's name, for example "Volkswagen"
