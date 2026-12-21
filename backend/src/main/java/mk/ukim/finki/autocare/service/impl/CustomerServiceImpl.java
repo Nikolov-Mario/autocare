@@ -1,17 +1,22 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.Customer;
+import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.dto.CustomerDetailResponse;
 import mk.ukim.finki.autocare.model.dto.CustomerDto;
 import mk.ukim.finki.autocare.model.dto.CustomerResponse;
 import mk.ukim.finki.autocare.model.dto.CustomerVehicleResponse;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInUseException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.CustomerVehicleInShopException;
 import mk.ukim.finki.autocare.model.exceptions.PhoneAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
 import mk.ukim.finki.autocare.model.validation.PhoneRules;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.CustomerRepository.VehicleCount;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository.WorkOrderCount;
 import mk.ukim.finki.autocare.service.CustomerService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,6 +25,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +42,14 @@ public class CustomerServiceImpl implements CustomerService {
     private static final List<String> DEFAULT_ORDER = List.of("lastName", "firstName", "id");
 
     private final CustomerRepository customerRepository;
+    private final WorkOrderRepository workOrderRepository;
+    private final Clock clock;
 
-    public CustomerServiceImpl(CustomerRepository customerRepository) {
+    public CustomerServiceImpl(CustomerRepository customerRepository, WorkOrderRepository workOrderRepository,
+                               Clock clock) {
         this.customerRepository = customerRepository;
+        this.workOrderRepository = workOrderRepository;
+        this.clock = clock;
     }
 
     @Override
@@ -54,7 +65,11 @@ public class CustomerServiceImpl implements CustomerService {
         Map<Long, Long> vehicleCounts = ids.isEmpty() ? Map.of()
                 : this.customerRepository.countVehiclesByOwner(ids).stream()
                 .collect(Collectors.toMap(VehicleCount::getCustomerId, VehicleCount::getVehicleCount));
-        return customers.map(customer -> CustomerResponse.from(customer, vehicleCounts.getOrDefault(customer.getId(), 0L)));
+        Map<Long, Long> workOrderCounts = ids.isEmpty() ? Map.of()
+                : this.workOrderRepository.countByCustomerIds(ids).stream()
+                .collect(Collectors.toMap(WorkOrderCount::getRecordId, WorkOrderCount::getWorkOrderCount));
+        return customers.map(customer -> CustomerResponse.from(customer,
+                vehicleCounts.getOrDefault(customer.getId(), 0L), workOrderCounts.getOrDefault(customer.getId(), 0L)));
     }
 
     @Override
@@ -64,7 +79,7 @@ public class CustomerServiceImpl implements CustomerService {
         List<CustomerVehicleResponse> vehicles = this.customerRepository.findVehicles(id).stream()
                 .map(CustomerVehicleResponse::from)
                 .toList();
-        return CustomerDetailResponse.from(customer, vehicles);
+        return CustomerDetailResponse.from(customer, this.workOrderRepository.countByCustomer(customer), vehicles);
     }
 
     @Override
@@ -76,7 +91,7 @@ public class CustomerServiceImpl implements CustomerService {
         });
         Customer customer = new Customer();
         apply(customer, dto, phone);
-        return CustomerResponse.from(this.customerRepository.save(customer), 0);
+        return CustomerResponse.from(this.customerRepository.save(customer), 0, 0);
     }
 
     @Override
@@ -88,26 +103,36 @@ public class CustomerServiceImpl implements CustomerService {
             throw new PhoneAlreadyExistsException(existing);
         });
         apply(customer, dto, phone);
-        return CustomerResponse.from(customer, this.customerRepository.countVehicles(id));
+        return response(customer);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        Customer customer = getCustomer(id);
+        Customer customer = getForUpdate(id);
         long vehicleCount = this.customerRepository.countVehicles(id);
-        if (vehicleCount > 0) {
-            throw new CustomerInUseException(customer, vehicleCount);
+        long workOrderCount = this.workOrderRepository.countByCustomer(customer);
+        if (vehicleCount > 0 || workOrderCount > 0) {
+            throw new CustomerInUseException(customer, vehicleCount, workOrderCount);
         }
         this.customerRepository.delete(customer);
     }
 
+    /**
+     * The work orders that count are the ones done for the customer, not the ones of the cars they own now. It's the
+     * same customer who has to be active for an old work order to be reopened.
+     */
     @Override
     @Transactional
     public CustomerResponse deactivate(Long id) {
-        Customer customer = getCustomer(id);
+        Customer customer = getForUpdate(id);
+        List<WorkOrder> inShop = this.workOrderRepository.findByCustomerAndStatusInOrderByIdDesc(customer,
+                WorkOrderStatus.IN_SHOP);
+        if (!inShop.isEmpty()) {
+            throw new CustomerVehicleInShopException(customer, inShop, this.clock.getZone());
+        }
         customer.setActive(false);
-        return CustomerResponse.from(customer, this.customerRepository.countVehicles(id));
+        return response(customer);
     }
 
     @Override
@@ -115,11 +140,21 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse reactivate(Long id) {
         Customer customer = getCustomer(id);
         customer.setActive(true);
-        return CustomerResponse.from(customer, this.customerRepository.countVehicles(id));
+        return response(customer);
     }
 
     private Customer getCustomer(Long id) {
         return this.customerRepository.findById(id).orElseThrow(() -> new CustomerNotFoundException(id));
+    }
+
+    /** Locked, so a car can't come into the shop for the customer while they're being deactivated or deleted. */
+    private Customer getForUpdate(Long id) {
+        return this.customerRepository.findByIdForUpdate(id).orElseThrow(() -> new CustomerNotFoundException(id));
+    }
+
+    private CustomerResponse response(Customer customer) {
+        return CustomerResponse.from(customer, this.customerRepository.countVehicles(customer.getId()),
+                this.workOrderRepository.countByCustomer(customer));
     }
 
     private static void apply(Customer customer, CustomerDto dto, String normalizedPhone) {

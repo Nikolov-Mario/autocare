@@ -20,6 +20,7 @@ import mk.ukim.finki.autocare.model.exceptions.YearOutOfRangeException;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.VehicleRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -74,6 +75,9 @@ class VehicleServiceTest {
 
     @Mock
     private CustomerRepository customerRepository;
+
+    @Mock
+    private WorkOrderRepository workOrderRepository;
 
     private VehicleServiceImpl service;
     private Make volkswagen;
@@ -295,7 +299,7 @@ class VehicleServiceTest {
     void changeOwner_toAnActiveCustomer_movesTheVehicle() {
         Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
         Customer zoran = customer(12L, "Зоран", "Димовски", true);
-        when(this.vehicleRepository.findById(20L)).thenReturn(Optional.of(golf));
+        when(this.vehicleRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(golf));
         when(this.customerRepository.findById(12L)).thenReturn(Optional.of(zoran));
 
         assertThat(this.service.changeOwner(20L, new OwnerChangeDto(12L)).owner().id()).isEqualTo(12L);
@@ -305,7 +309,7 @@ class VehicleServiceTest {
     @Test
     void changeOwner_toAnInactiveCustomer_isRefused_andKeepsTheOwner() {
         Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
-        when(this.vehicleRepository.findById(20L)).thenReturn(Optional.of(golf));
+        when(this.vehicleRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(golf));
         when(this.customerRepository.findById(11L)).thenReturn(Optional.of(customer(11L, "Игор", "Стојанов", false)));
 
         assertThatThrownBy(() -> this.service.changeOwner(20L, new OwnerChangeDto(11L)))
@@ -317,7 +321,7 @@ class VehicleServiceTest {
     void changeOwner_ofAnInactiveVehicle_isAllowed() {
         Vehicle old = vehicle(21L, "BT 5555 CD", this.ana, false);
         Customer zoran = customer(12L, "Зоран", "Димовски", true);
-        when(this.vehicleRepository.findById(21L)).thenReturn(Optional.of(old));
+        when(this.vehicleRepository.findByIdForUpdate(21L)).thenReturn(Optional.of(old));
         when(this.customerRepository.findById(12L)).thenReturn(Optional.of(zoran));
 
         VehicleResponse moved = this.service.changeOwner(21L, new OwnerChangeDto(12L));
@@ -327,8 +331,9 @@ class VehicleServiceTest {
     }
 
     @Test
-    void deactivate_worksForAnyVehicle_andReactivateUndoesIt() {
+    void deactivate_worksForAVehicleThatIsNotInTheShop_andReactivateUndoesIt() {
         Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        when(this.vehicleRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(golf));
         when(this.vehicleRepository.findById(20L)).thenReturn(Optional.of(golf));
 
         assertThat(this.service.deactivate(20L).active()).isFalse();
@@ -338,9 +343,9 @@ class VehicleServiceTest {
     }
 
     @Test
-    void delete_removesTheVehicle_becauseNothingUsesVehiclesYet() {
+    void delete_removesAVehicleWithoutWorkOrders() {
         Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
-        when(this.vehicleRepository.findById(20L)).thenReturn(Optional.of(golf));
+        when(this.vehicleRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(golf));
 
         this.service.delete(20L);
 
@@ -462,7 +467,7 @@ class VehicleServiceTest {
 
     private VehicleServiceImpl serviceAt(Instant now) {
         return new VehicleServiceImpl(this.vehicleRepository, this.makeRepository, this.customerRepository,
-                Clock.fixed(now, SKOPJE));
+                this.workOrderRepository, Clock.fixed(now, SKOPJE));
     }
 
     /** The owner and Volkswagen exist, and saving returns the vehicle as saved. */

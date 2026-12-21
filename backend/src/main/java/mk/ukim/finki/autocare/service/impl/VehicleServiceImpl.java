@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.service.impl;
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
@@ -15,6 +16,8 @@ import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleInShopException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleInUseException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.VinAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.YearOutOfRangeException;
@@ -23,6 +26,8 @@ import mk.ukim.finki.autocare.model.validation.VinRules;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.MakeRepository;
 import mk.ukim.finki.autocare.repository.VehicleRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository.WorkOrderCount;
 import mk.ukim.finki.autocare.service.VehicleService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -38,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class VehicleServiceImpl implements VehicleService {
@@ -62,13 +68,16 @@ public class VehicleServiceImpl implements VehicleService {
     private final VehicleRepository vehicleRepository;
     private final MakeRepository makeRepository;
     private final CustomerRepository customerRepository;
+    private final WorkOrderRepository workOrderRepository;
     private final Clock clock;
 
     public VehicleServiceImpl(VehicleRepository vehicleRepository, MakeRepository makeRepository,
-                              CustomerRepository customerRepository, Clock clock) {
+                              CustomerRepository customerRepository, WorkOrderRepository workOrderRepository,
+                              Clock clock) {
         this.vehicleRepository = vehicleRepository;
         this.makeRepository = makeRepository;
         this.customerRepository = customerRepository;
+        this.workOrderRepository = workOrderRepository;
         this.clock = clock;
     }
 
@@ -77,9 +86,15 @@ public class VehicleServiceImpl implements VehicleService {
     public Page<VehicleResponse> findAll(String search, boolean includeInactive, Pageable pageable) {
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), order(pageable.getSort()));
         String text = search == null ? "" : collapseSpaces(search);
-        return this.vehicleRepository.search(LikePatterns.contains(PlateRules.searchKey(text)),
-                        LikePatterns.contains(text), includeInactive, ordered)
-                .map(VehicleResponse::from);
+        Page<Vehicle> vehicles = this.vehicleRepository.search(LikePatterns.contains(PlateRules.searchKey(text)),
+                LikePatterns.contains(text), includeInactive, ordered);
+
+        List<Long> ids = vehicles.map(Vehicle::getId).getContent();
+        Map<Long, Long> workOrderCounts = ids.isEmpty() ? Map.of()
+                : this.workOrderRepository.countByVehicleIds(ids).stream()
+                .collect(Collectors.toMap(WorkOrderCount::getRecordId, WorkOrderCount::getWorkOrderCount));
+        return vehicles.map(vehicle -> VehicleResponse.from(vehicle,
+                workOrderCounts.getOrDefault(vehicle.getId(), 0L)));
     }
 
     @Override
@@ -109,7 +124,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional(readOnly = true)
     public VehicleResponse findById(Long id) {
-        return VehicleResponse.from(getVehicle(id));
+        return response(getVehicle(id));
     }
 
     @Override
@@ -119,7 +134,7 @@ public class VehicleServiceImpl implements VehicleService {
         Vehicle vehicle = new Vehicle();
         apply(vehicle, dto.fields());
         vehicle.setOwner(owner);
-        return VehicleResponse.from(this.vehicleRepository.save(vehicle));
+        return VehicleResponse.from(this.vehicleRepository.save(vehicle), 0);
     }
 
     @Override
@@ -127,29 +142,45 @@ public class VehicleServiceImpl implements VehicleService {
     public VehicleResponse edit(Long id, VehicleDto dto) {
         Vehicle vehicle = getVehicle(id);
         apply(vehicle, dto);
-        return VehicleResponse.from(vehicle);
+        return response(vehicle);
     }
 
+    /** Choosing the current owner again changes nothing, so it's fine while the car is in the shop too. */
     @Override
     @Transactional
     public VehicleResponse changeOwner(Long id, OwnerChangeDto dto) {
-        Vehicle vehicle = getVehicle(id);
+        Vehicle vehicle = getForUpdate(id);
+        if (!vehicle.getOwner().getId().equals(dto.ownerId())) {
+            List<WorkOrder> inShop = findInShop(vehicle);
+            if (!inShop.isEmpty()) {
+                throw VehicleInShopException.onChangeOwner(vehicle, inShop, this.clock.getZone());
+            }
+        }
         vehicle.setOwner(getActiveCustomer(dto.ownerId()));
-        return VehicleResponse.from(vehicle);
+        return response(vehicle);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        this.vehicleRepository.delete(getVehicle(id));
+        Vehicle vehicle = getForUpdate(id);
+        long workOrderCount = this.workOrderRepository.countByVehicle(vehicle);
+        if (workOrderCount > 0) {
+            throw new VehicleInUseException(vehicle, workOrderCount);
+        }
+        this.vehicleRepository.delete(vehicle);
     }
 
     @Override
     @Transactional
     public VehicleResponse deactivate(Long id) {
-        Vehicle vehicle = getVehicle(id);
+        Vehicle vehicle = getForUpdate(id);
+        List<WorkOrder> inShop = findInShop(vehicle);
+        if (!inShop.isEmpty()) {
+            throw VehicleInShopException.onDeactivate(vehicle, inShop, this.clock.getZone());
+        }
         vehicle.setActive(false);
-        return VehicleResponse.from(vehicle);
+        return response(vehicle);
     }
 
     @Override
@@ -157,11 +188,25 @@ public class VehicleServiceImpl implements VehicleService {
     public VehicleResponse reactivate(Long id) {
         Vehicle vehicle = getVehicle(id);
         vehicle.setActive(true);
-        return VehicleResponse.from(vehicle);
+        return response(vehicle);
     }
 
     private Vehicle getVehicle(Long id) {
         return this.vehicleRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException(id));
+    }
+
+    /** Locked, so the car can't come into the shop while the vehicle is being deactivated, deleted or moved. */
+    private Vehicle getForUpdate(Long id) {
+        return this.vehicleRepository.findByIdForUpdate(id).orElseThrow(() -> new VehicleNotFoundException(id));
+    }
+
+    /** The car's unfinished work orders, the newest first. There can be two: an old one reopened next to a new one. */
+    private List<WorkOrder> findInShop(Vehicle vehicle) {
+        return this.workOrderRepository.findByVehicleAndStatusInOrderByIdDesc(vehicle, WorkOrderStatus.IN_SHOP);
+    }
+
+    private VehicleResponse response(Vehicle vehicle) {
+        return VehicleResponse.from(vehicle, this.workOrderRepository.countByVehicle(vehicle));
     }
 
     /** The customer, who must be active to own a vehicle that is added or moved. */

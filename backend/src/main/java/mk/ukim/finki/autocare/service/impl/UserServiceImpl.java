@@ -9,6 +9,7 @@ import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import mk.ukim.finki.autocare.model.enumerations.Role;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.AdminCannotBeDeactivatedException;
 import mk.ukim.finki.autocare.model.exceptions.AdminPasswordResetNotAllowedException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
@@ -16,6 +17,7 @@ import mk.ukim.finki.autocare.model.exceptions.UsernameAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.WrongCurrentPasswordException;
 import mk.ukim.finki.autocare.model.validation.UsernameRules;
 import mk.ukim.finki.autocare.repository.UserRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import mk.ukim.finki.autocare.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,10 +39,13 @@ public class UserServiceImpl implements UserService {
     private static final Sort LIST_ORDER = Sort.by("role", "name", "id");
 
     private final UserRepository userRepository;
+    private final WorkOrderRepository workOrderRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(UserRepository userRepository, WorkOrderRepository workOrderRepository,
+                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.workOrderRepository = workOrderRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -116,14 +121,20 @@ public class UserServiceImpl implements UserService {
         user.setPassword(this.passwordEncoder.encode(dto.newPassword()));
     }
 
+    /**
+     * The user is locked first, so nobody can give them another work order in the meantime. A job that was completed
+     * before and is reopened keeps their name, because they did the work.
+     */
     @Override
     @Transactional
     public UserResponse deactivate(Long id) {
-        User user = getUser(id);
+        User user = this.userRepository.findByIdForUpdate(id).orElseThrow(() -> new UserNotFoundException(id));
         if (user.isAdmin()) {
             throw new AdminCannotBeDeactivatedException();
         }
         user.setActive(false);
+        this.workOrderRepository.findNeverCompletedForUpdate(user, WorkOrderStatus.IN_SHOP)
+                .forEach(workOrder -> workOrder.setMechanic(null));
         return UserResponse.from(user);
     }
 

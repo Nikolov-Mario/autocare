@@ -19,8 +19,8 @@ import java.util.Set;
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     /**
-     * The vehicle, locked until the transaction ends, so two people can't bring the same car into the shop at the
-     * same moment: the second one waits here.
+     * The vehicle, locked until the transaction ends, so the same car can't come into the shop twice at the same
+     * moment, or come in while it's being deactivated, deleted or moved to another owner: the second one waits here.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.id = :id")

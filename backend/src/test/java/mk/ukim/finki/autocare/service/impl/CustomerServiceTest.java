@@ -8,6 +8,7 @@ import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PhoneAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
+import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
 
@@ -36,7 +38,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The customer rules in the service: the phone is stored normalised and unique, deactivated customers included;
- * only a customer without vehicles can be deleted, while any customer can be deactivated; the list's search,
+ * only a customer without vehicles can be deleted, while owning some doesn't stop a deactivation; the list's search,
  * order and sort fields.
  */
 @ExtendWith(MockitoExtension.class)
@@ -45,11 +47,15 @@ class CustomerServiceTest {
     @Mock
     private CustomerRepository customerRepository;
 
+    @Mock
+    private WorkOrderRepository workOrderRepository;
+
     private CustomerServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        this.service = new CustomerServiceImpl(this.customerRepository);
+        this.service = new CustomerServiceImpl(this.customerRepository, this.workOrderRepository,
+                Clock.systemUTC());
     }
 
     @Test
@@ -134,7 +140,7 @@ class CustomerServiceTest {
     @Test
     void delete_ofACustomerWithVehicles_isRefused_sayingHowMany() {
         Customer zoran = customer(3L, "Зоран", "Димовски", true);
-        when(this.customerRepository.findById(3L)).thenReturn(Optional.of(zoran));
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(zoran));
         when(this.customerRepository.countVehicles(3L)).thenReturn(4L);
 
         assertThatThrownBy(() -> this.service.delete(3L))
@@ -143,14 +149,15 @@ class CustomerServiceTest {
                     assertThat(ex.getCode()).isEqualTo("CUSTOMER_IN_USE");
                     assertThat(ex.getMessage()).isEqualTo(
                             "Клиентот Зоран Димовски не може да се избрише: има 4 возила. Можете да го деактивирате.");
-                    assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "vehicleCount", 4L));
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "vehicleCount", 4L,
+                            "workOrderCount", 0L));
                 });
         verify(this.customerRepository, never()).delete(any());
     }
 
     @Test
     void delete_ofACustomerWithOneVehicle_isRefused_inTheSingular() {
-        when(this.customerRepository.findById(3L)).thenReturn(Optional.of(customer(3L, "Зоран", "Димовски", true)));
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(customer(3L, "Зоран", "Димовски", true)));
         when(this.customerRepository.countVehicles(3L)).thenReturn(1L);
 
         assertThatThrownBy(() -> this.service.delete(3L))
@@ -160,7 +167,7 @@ class CustomerServiceTest {
     @Test
     void delete_ofACustomerWithoutVehicles_deletesThem() {
         Customer unused = customer(4L, "Без", "Возила", true);
-        when(this.customerRepository.findById(4L)).thenReturn(Optional.of(unused));
+        when(this.customerRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(unused));
         when(this.customerRepository.countVehicles(4L)).thenReturn(0L);
 
         this.service.delete(4L);
@@ -171,7 +178,7 @@ class CustomerServiceTest {
     @Test
     void deactivate_worksForACustomerWithVehicles() {
         Customer zoran = customer(3L, "Зоран", "Димовски", true);
-        when(this.customerRepository.findById(3L)).thenReturn(Optional.of(zoran));
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(zoran));
         when(this.customerRepository.countVehicles(3L)).thenReturn(4L);
 
         CustomerResponse response = this.service.deactivate(3L);

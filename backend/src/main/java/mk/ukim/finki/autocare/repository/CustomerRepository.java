@@ -1,10 +1,12 @@
 package mk.ukim.finki.autocare.repository;
 
+import jakarta.persistence.LockModeType;
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Vehicle;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -14,6 +16,14 @@ import java.util.Optional;
 
 @Repository
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
+
+    /**
+     * The customer, locked until the transaction ends, so a car can't come into the shop for them while they're being
+     * deactivated: whichever comes second waits here.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Customer c where c.id = :id")
+    Optional<Customer> findByIdForUpdate(Long id);
 
     /** The customer with this phone, deactivated ones included; pass a normalised phone. */
     Optional<Customer> findByPhone(String phone);

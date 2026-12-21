@@ -30,10 +30,13 @@ public interface CustomerService {
 
     CustomerResponse edit(Long id, CustomerDto dto);
 
-    /** Deletes a customer who owns no vehicles, deactivated ones included. */
+    /**
+     * Deletes a customer who owns no vehicles, deactivated ones included, and has no work orders, cancelled ones
+     * included.
+     */
     void delete(Long id);
 
-    /** Hides the customer from lists; works for any customer, used or not. */
+    /** Hides the customer from lists; works for any customer, used or not, who has no car in the shop. */
     CustomerResponse deactivate(Long id);
 
     CustomerResponse reactivate(Long id);

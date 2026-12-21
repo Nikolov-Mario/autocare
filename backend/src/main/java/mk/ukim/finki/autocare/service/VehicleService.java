@@ -60,16 +60,16 @@ public interface VehicleService {
     /** Changes a vehicle's own fields; the owner stays. */
     VehicleResponse edit(Long id, VehicleDto dto);
 
-    /** Moves the vehicle to another owner, who must be an active customer. Its history stays with it. */
+    /**
+     * Moves the vehicle to another owner, who must be an active customer. Its history stays with it. Refused while the
+     * car is in the shop.
+     */
     VehicleResponse changeOwner(Long id, OwnerChangeDto dto);
 
-    /**
-     * Deletes a vehicle. Only an unused vehicle may be deleted; until work orders and bookings exist,
-     * every vehicle is unused.
-     */
+    /** Deletes a vehicle that has no work orders, cancelled ones included. */
     void delete(Long id);
 
-    /** Hides the vehicle from the list; works for any vehicle, used or not. */
+    /** Hides the vehicle from the list; works for any vehicle, used or not, that isn't in the shop. */
     VehicleResponse deactivate(Long id);
 
     VehicleResponse reactivate(Long id);

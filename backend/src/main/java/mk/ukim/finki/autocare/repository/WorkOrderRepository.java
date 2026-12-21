@@ -1,6 +1,8 @@
 package mk.ukim.finki.autocare.repository;
 
 import jakarta.persistence.LockModeType;
+import mk.ukim.finki.autocare.model.Customer;
+import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
@@ -29,6 +31,49 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     /** The vehicle's newest work order in one of these statuses. */
     Optional<WorkOrder> findFirstByVehicleAndStatusInOrderByIdDesc(Vehicle vehicle,
                                                                    Collection<WorkOrderStatus> statuses);
+
+    /** All the vehicle's work orders in one of these statuses, the newest first. */
+    List<WorkOrder> findByVehicleAndStatusInOrderByIdDesc(Vehicle vehicle, Collection<WorkOrderStatus> statuses);
+
+    /**
+     * The work orders in one of these statuses that are done for this customer, the newest first, each with its
+     * vehicle, which may have another owner by now.
+     */
+    @EntityGraph(attributePaths = "vehicle")
+    List<WorkOrder> findByCustomerAndStatusInOrderByIdDesc(Customer customer, Collection<WorkOrderStatus> statuses);
+
+    /**
+     * The mechanic's work orders in one of these statuses that have never been completed, locked until the transaction
+     * ends. One that someone is completing at the same moment is waited for, and then left out.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select w from WorkOrder w
+            where w.mechanic = :mechanic and w.status in :statuses and w.completedAt is null
+            order by w.id""")
+    List<WorkOrder> findNeverCompletedForUpdate(User mechanic, Collection<WorkOrderStatus> statuses);
+
+    /** How many work orders the vehicle has, whatever their status. */
+    long countByVehicle(Vehicle vehicle);
+
+    /** How many work orders are or were done for this customer, whatever their status. */
+    long countByCustomer(Customer customer);
+
+    /** How many work orders each of these vehicles has, whatever their status. Vehicles with none are left out. */
+    @Query("""
+            select w.vehicle.id as recordId, count(w) as workOrderCount
+            from WorkOrder w
+            where w.vehicle.id in :vehicleIds
+            group by w.vehicle.id""")
+    List<WorkOrderCount> countByVehicleIds(Collection<Long> vehicleIds);
+
+    /** How many work orders each of these customers has, whatever their status. Customers with none are left out. */
+    @Query("""
+            select w.customer.id as recordId, count(w) as workOrderCount
+            from WorkOrder w
+            where w.customer.id in :customerIds
+            group by w.customer.id""")
+    List<WorkOrderCount> countByCustomerIds(Collection<Long> customerIds);
 
     /**
      * The mileage of the vehicle's most recent visit before this one, among the visits that have a mileage. A visit
@@ -80,4 +125,13 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             order by arrival.changedAt desc, w.id desc""")
     List<WorkOrder> findOnBoard(Collection<WorkOrderStatus> inShop, Instant startOfToday, Long mechanicId,
                                 boolean unassigned, String platePattern);
+
+    /** One row of {@link #countByVehicleIds} or {@link #countByCustomerIds}. */
+    interface WorkOrderCount {
+
+        /** The vehicle's or the customer's id. */
+        Long getRecordId();
+
+        long getWorkOrderCount();
+    }
 }

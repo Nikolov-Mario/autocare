@@ -39,7 +39,12 @@ public interface UserService extends UserDetailsService {
     /** Sets a new password for a mechanic. The admin's own password is changed in My profile instead. */
     void resetPassword(Long id, NewPasswordDto dto);
 
-    /** The user can't log in any more, and an open session ends at its next request. Never the admin. */
+    /**
+     * The user can't log in any more, and an open session ends at its next request. Never the admin.
+     * <p>
+     * Their unfinished work orders in the shop become unassigned; completed ones keep their name, and so does one that
+     * was completed before and is reopened now.
+     */
     UserResponse deactivate(Long id);
 
     UserResponse reactivate(Long id);

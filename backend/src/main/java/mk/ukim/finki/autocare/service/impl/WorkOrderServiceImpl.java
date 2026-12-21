@@ -1,5 +1,6 @@
 package mk.ukim.finki.autocare.service.impl;
 
+import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.PartLine;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
@@ -14,6 +15,7 @@ import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MechanicInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.PartLineNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
@@ -25,6 +27,7 @@ import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotAssignedToYouExceptio
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderReadOnlyException;
 import mk.ukim.finki.autocare.model.validation.PlateRules;
+import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.PartLineRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import mk.ukim.finki.autocare.repository.VehicleRepository;
@@ -57,18 +60,21 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     private final PartLineRepository partLineRepository;
     private final WorkOrderStatusChangeRepository statusChangeRepository;
     private final VehicleRepository vehicleRepository;
+    private final CustomerRepository customerRepository;
     private final UserRepository userRepository;
     private final WorkOrderStatusService workOrderStatusService;
     private final Clock clock;
 
     public WorkOrderServiceImpl(WorkOrderRepository workOrderRepository, PartLineRepository partLineRepository,
                                 WorkOrderStatusChangeRepository statusChangeRepository,
-                                VehicleRepository vehicleRepository, UserRepository userRepository,
+                                VehicleRepository vehicleRepository, CustomerRepository customerRepository,
+                                UserRepository userRepository,
                                 WorkOrderStatusService workOrderStatusService, Clock clock) {
         this.workOrderRepository = workOrderRepository;
         this.partLineRepository = partLineRepository;
         this.statusChangeRepository = statusChangeRepository;
         this.vehicleRepository = vehicleRepository;
+        this.customerRepository = customerRepository;
         this.userRepository = userRepository;
         this.workOrderStatusService = workOrderStatusService;
         this.clock = clock;
@@ -90,6 +96,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     @Transactional
     public WorkOrderCreatedResponse addWalkIn(Long userId, NewWalkInDto dto) {
         User user = getUser(userId);
+        lockMechanic(dto.mechanicId());
         Vehicle vehicle = getVehicleThatCanComeIn(dto.vehicleId());
         User mechanic = dto.mechanicId() == null ? null : getActiveMechanic(dto.mechanicId());
 
@@ -143,6 +150,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     @Override
     @Transactional
     public WorkOrderDetailResponse assign(Long id, MechanicChangeDto dto) {
+        lockMechanic(dto.mechanicId());
         WorkOrder workOrder = getForUpdate(id);
         checkUnfinishedInShop(workOrder);
         workOrder.setMechanic(dto.mechanicId() == null ? null : getActiveMechanic(dto.mechanicId()));
@@ -215,8 +223,9 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     }
 
     /**
-     * An active vehicle of an active customer that isn't in the shop already. The vehicle is locked, so when
-     * „Нов налог“ is saved twice at the same moment, the second one waits here and then finds the first.
+     * An active vehicle of an active customer that isn't in the shop already. Both are locked, the vehicle first. So
+     * when „Нов налог“ is saved twice at the same moment, the second one waits here and then finds the first, and
+     * neither the vehicle nor its owner can be deactivated in the meantime.
      */
     private Vehicle getVehicleThatCanComeIn(Long id) {
         Vehicle vehicle = this.vehicleRepository.findByIdForUpdate(id)
@@ -224,14 +233,28 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         if (!vehicle.isActive()) {
             throw new VehicleInactiveException(vehicle, VEHICLE_FIELD);
         }
-        if (!vehicle.getOwner().isActive()) {
-            throw new CustomerInactiveException(vehicle.getOwner(), VEHICLE_FIELD);
+        Long ownerId = vehicle.getOwner().getId();
+        Customer owner = this.customerRepository.findByIdForUpdate(ownerId)
+                .orElseThrow(() -> new CustomerNotFoundException(ownerId));
+        if (!owner.isActive()) {
+            throw new CustomerInactiveException(owner, VEHICLE_FIELD);
         }
         this.workOrderRepository.findFirstByVehicleAndStatusInOrderByIdDesc(vehicle, WorkOrderStatus.IN_SHOP)
                 .ifPresent(existing -> {
                     throw new VehicleAlreadyInShopException(existing, this.clock.getZone());
                 });
         return vehicle;
+    }
+
+    /**
+     * Locks whoever will do the work, if anyone, so they can't be deactivated in the meantime. It comes before any work
+     * order or vehicle is locked, in the same order as when a mechanic is deactivated; otherwise the two could wait
+     * for each other. Whether they exist and are active is checked later, by {@link #getActiveMechanic}.
+     */
+    private void lockMechanic(Long id) {
+        if (id != null) {
+            this.userRepository.findByIdForUpdate(id);
+        }
     }
 
     /** Whoever will do the work: a mechanic or the admin, who isn't deactivated. */

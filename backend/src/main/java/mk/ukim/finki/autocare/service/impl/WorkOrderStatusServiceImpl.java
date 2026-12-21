@@ -1,22 +1,28 @@
 package mk.ukim.finki.autocare.service.impl;
 
+import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.StatusChangeDto;
 import mk.ukim.finki.autocare.model.dto.WorkOrderStatusResponse;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MechanicRequiredException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveAdminOnlyException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveNotAllowedException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInactiveException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.WorkDoneRequiredException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotAssignedToYouException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderStatusChangedException;
+import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
+import mk.ukim.finki.autocare.repository.VehicleRepository;
 import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import mk.ukim.finki.autocare.repository.WorkOrderStatusChangeRepository;
 import mk.ukim.finki.autocare.service.WorkOrderStatusService;
@@ -32,14 +38,19 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
     private final WorkOrderRepository workOrderRepository;
     private final WorkOrderStatusChangeRepository statusChangeRepository;
     private final UserRepository userRepository;
+    private final VehicleRepository vehicleRepository;
+    private final CustomerRepository customerRepository;
     private final Clock clock;
 
     public WorkOrderStatusServiceImpl(WorkOrderRepository workOrderRepository,
                                       WorkOrderStatusChangeRepository statusChangeRepository,
-                                      UserRepository userRepository, Clock clock) {
+                                      UserRepository userRepository, VehicleRepository vehicleRepository,
+                                      CustomerRepository customerRepository, Clock clock) {
         this.workOrderRepository = workOrderRepository;
         this.statusChangeRepository = statusChangeRepository;
         this.userRepository = userRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.customerRepository = customerRepository;
         this.clock = clock;
     }
 
@@ -101,14 +112,21 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
 
     /**
      * An inactive vehicle or customer never has a car in the shop. The customer is the one the work was done for,
-     * who may not own the vehicle any more. The mechanic stays, even one deactivated since.
+     * who may not own the vehicle any more. Both are locked, so neither can be deactivated in the meantime. The
+     * mechanic stays, even one deactivated since.
      */
-    private static void checkCanReopen(WorkOrder workOrder) {
-        if (!workOrder.getVehicle().isActive()) {
-            throw new VehicleInactiveException(workOrder.getVehicle());
+    private void checkCanReopen(WorkOrder workOrder) {
+        Long vehicleId = workOrder.getVehicle().getId();
+        Vehicle vehicle = this.vehicleRepository.findByIdForUpdate(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException(vehicleId));
+        if (!vehicle.isActive()) {
+            throw new VehicleInactiveException(vehicle);
         }
-        if (!workOrder.getCustomer().isActive()) {
-            throw new CustomerInactiveException(workOrder.getCustomer(), null);
+        Long customerId = workOrder.getCustomer().getId();
+        Customer customer = this.customerRepository.findByIdForUpdate(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException(customerId));
+        if (!customer.isActive()) {
+            throw new CustomerInactiveException(customer, null);
         }
     }
 
