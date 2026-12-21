@@ -1,10 +1,12 @@
 package mk.ukim.finki.autocare.repository;
 
+import jakarta.persistence.LockModeType;
 import mk.ukim.finki.autocare.model.Vehicle;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +14,14 @@ import java.util.Optional;
 
 @Repository
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
+
+    /**
+     * The vehicle, locked until the transaction ends, so two people can't bring the same car into the shop at the
+     * same moment: the second one waits here.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Vehicle v where v.id = :id")
+    Optional<Vehicle> findByIdForUpdate(Long id);
 
     /** The vehicle with this plate key, deactivated ones included, for example "SK1234AB". */
     Optional<Vehicle> findByPlateKey(String plateKey);

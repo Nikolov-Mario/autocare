@@ -2,9 +2,13 @@ package mk.ukim.finki.autocare.web.rest;
 
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.StatusChangeDto;
+import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderStatusResponse;
+import mk.ukim.finki.autocare.service.WorkOrderService;
 import mk.ukim.finki.autocare.service.WorkOrderStatusService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,16 +18,29 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Work orders, for the admin and for mechanics. Which work orders a mechanic may change, and how, is checked in the
- * service: only their own.
+ * service: only their own. An admin-only address has its own {@code @PreAuthorize} and its own URL rule in
+ * {@code WebSecurityConfig}.
  */
 @RestController
 @RequestMapping("/api/work-orders")
 public class WorkOrderRestController {
 
+    private final WorkOrderService workOrderService;
     private final WorkOrderStatusService workOrderStatusService;
 
-    public WorkOrderRestController(WorkOrderStatusService workOrderStatusService) {
+    public WorkOrderRestController(WorkOrderService workOrderService, WorkOrderStatusService workOrderStatusService) {
+        this.workOrderService = workOrderService;
         this.workOrderStatusService = workOrderStatusService;
+    }
+
+    /**
+     * {@code POST /api/work-orders/add} with {@code {"vehicleId": 1, "reason": "Чука напред лево", "mechanicId": 2}}:
+     * a walk-in, a car that came in without a booking. Admin only. The mechanic is optional.
+     */
+    @PostMapping("/add")
+    @PreAuthorize("hasRole('ADMIN')")
+    public WorkOrderCreatedResponse add(@AuthenticationPrincipal User user, @Valid @RequestBody NewWalkInDto dto) {
+        return this.workOrderService.addWalkIn(user.getId(), dto);
     }
 
     /**

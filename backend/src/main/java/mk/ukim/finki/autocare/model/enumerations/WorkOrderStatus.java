@@ -1,5 +1,7 @@
 package mk.ukim.finki.autocare.model.enumerations;
 
+import java.util.Set;
+
 /**
  * Where a work order stands. It starts as a booking ({@link #BOOKED}) or, for a walk-in, directly in the shop
  * ({@link #OPEN}).
@@ -23,5 +25,8 @@ public enum WorkOrderStatus {
     CANCELLED,
 
     /** Final: the car never came. */
-    NO_SHOW
+    NO_SHOW;
+
+    /** The car is in the shop and its job isn't finished. */
+    public static final Set<WorkOrderStatus> IN_SHOP = Set.of(OPEN, IN_PROGRESS, WAITING_FOR_PARTS);
 }

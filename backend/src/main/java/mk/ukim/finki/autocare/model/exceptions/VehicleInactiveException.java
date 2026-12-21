@@ -8,8 +8,13 @@ import java.util.Map;
 public class VehicleInactiveException extends ConflictException {
 
     public VehicleInactiveException(Vehicle vehicle) {
+        this(vehicle, null);
+    }
+
+    /** @param field the form field the error belongs to, or {@code null} when there is no such field */
+    public VehicleInactiveException(Vehicle vehicle, String field) {
         super("VEHICLE_INACTIVE", "Возилото %s е неактивно. Прво активирајте го повторно."
                         .formatted(vehicle.getPlate()),
-                Map.of("vehicleId", vehicle.getId(), "plate", vehicle.getPlate()));
+                Map.of("vehicleId", vehicle.getId(), "plate", vehicle.getPlate()), field);
     }
 }
