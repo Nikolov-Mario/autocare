@@ -20,14 +20,21 @@ const ADMIN = [ROLES.ADMIN]
 export const PAGES = {
   dashboard: { path: '/dashboard', label: 'Контролна табла', icon: LayoutDashboard, roles: ADMIN, phase: 'R-6' },
   appointments: { path: '/appointments', label: 'Термини', icon: CalendarDays, roles: ADMIN, phase: 'R-5' },
-  workOrders: { path: '/work-orders', label: 'Сервисни налози', icon: ClipboardList, roles: ADMIN, phase: 'R-4' },
+  workOrders: { path: '/work-orders', label: 'Сервисни налози', icon: ClipboardList, roles: ADMIN },
   customers: { path: '/customers', label: 'Клиенти', icon: Users, roles: ADMIN },
   vehicles: { path: '/vehicles', label: 'Возила', icon: Car, roles: BOTH },
   serviceHistory: { path: '/service-history', label: 'Сервисна историја', icon: History, roles: ADMIN, phase: 'R-6' },
   users: { path: '/users', label: 'Корисници', icon: UserCog, roles: ADMIN },
   makes: { path: '/makes', label: 'Марки', icon: Tags, roles: ADMIN },
   profile: { path: '/profile', label: 'Мој профил', icon: CircleUser, roles: BOTH },
-  myWork: { path: '/my-work', label: 'Моја работа', icon: Wrench, roles: [ROLES.MECHANIC], phase: 'R-4' },
+  // A mechanic opens a work order from here, so its page belongs to this menu item.
+  myWork: {
+    path: '/my-work',
+    label: 'Моја работа',
+    icon: Wrench,
+    roles: [ROLES.MECHANIC],
+    detailPath: '/work-orders/:id',
+  },
 }
 
 // The menu each role sees, in order.

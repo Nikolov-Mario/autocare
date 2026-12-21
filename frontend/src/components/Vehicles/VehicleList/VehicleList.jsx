@@ -99,7 +99,8 @@ export default function VehicleList() {
     setMessage(null)
     setConfirming({
       title: `Да се деактивира ${vehicle.plate}?`,
-      description: 'Возилото нема да се прикажува во листата, а може повторно да се активира.',
+      description:
+        'Возилото нема да се прикажува во листата и за него нема да може да се отвори нов налог додека повторно не се активира. Ако е во сервисот, прво завршете го или откажете го налогот.',
       confirmLabel: 'Деактивирај',
       savingLabel: 'Се деактивира…',
       destructive: true,
@@ -114,7 +115,7 @@ export default function VehicleList() {
     setMessage(null)
     setConfirming({
       title: `Да се избрише ${vehicle.plate}?`,
-      description: `${vehicleName(vehicle)}. Бришењето не може да се врати.`,
+      description: `${vehicleName(vehicle)}. Нема сервисни налози. Бришењето не може да се врати.`,
       confirmLabel: 'Избриши',
       savingLabel: 'Се брише…',
       destructive: true,
@@ -270,10 +271,12 @@ function VehicleRow({ vehicle, onOpen, onEdit, onChangeOwner, onDeactivate, onRe
             Реактивирај
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(vehicle)}>
-          <Trash2 aria-hidden="true" />
-          Избриши
-        </DropdownMenuItem>
+        {vehicle.workOrderCount === 0 && (
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete(vehicle)}>
+            <Trash2 aria-hidden="true" />
+            Избриши
+          </DropdownMenuItem>
+        )}
       </RowMenu>
     </TableRow>
   )

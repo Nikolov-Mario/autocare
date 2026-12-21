@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthContext'
 import RequireRole from '@/auth/RequireRole'
 import { landingPath } from '@/auth/roles'
 import LoginPage from '@/components/Auth/LoginPage/LoginPage'
+import LogoutPage from '@/components/Auth/LogoutPage/LogoutPage'
 import PasswordRecoveryPage from '@/components/Auth/PasswordRecoveryPage/PasswordRecoveryPage'
 import SecurityQuestionsSetupPage from '@/components/Auth/SecurityQuestionsSetupPage/SecurityQuestionsSetupPage'
 import PlaceholderPage from '@/components/Common/PlaceholderPage/PlaceholderPage'
@@ -13,14 +14,19 @@ import MakeList from '@/components/Makes/MakeList/MakeList'
 import ProfilePage from '@/components/Profile/ProfilePage/ProfilePage'
 import UsersPage from '@/components/Users/UsersPage/UsersPage'
 import VehiclesPage from '@/components/Vehicles/VehiclesPage/VehiclesPage'
+import MyWorkBoard from '@/components/WorkOrders/MyWorkBoard/MyWorkBoard'
+import WorkOrderBoard from '@/components/WorkOrders/WorkOrderBoard/WorkOrderBoard'
+import WorkOrderPage from '@/components/WorkOrders/WorkOrderPage/WorkOrderPage'
 
 // The pages built so far; the others show a placeholder.
 const SCREENS = {
+  [PAGES.workOrders.path]: WorkOrderBoard,
   [PAGES.customers.path]: CustomerList,
   [PAGES.vehicles.path]: VehiclesPage,
   [PAGES.users.path]: UsersPage,
   [PAGES.makes.path]: MakeList,
   [PAGES.profile.path]: ProfilePage,
+  [PAGES.myWork.path]: MyWorkBoard,
 }
 
 export default function App() {
@@ -68,7 +74,18 @@ export default function App() {
             />
           )
         })}
+        {/* The server answers a mechanic only for the work orders assigned to them. */}
+        <Route path="/work-orders/:id" element={<WorkOrderPage />} />
       </Route>
+
+      <Route
+        path="/logout"
+        element={
+          <RequireRole>
+            <LogoutPage />
+          </RequireRole>
+        }
+      />
 
       <Route path="*" element={<Navigate to={user ? landingPath(user) : '/login'} replace />} />
     </Routes>

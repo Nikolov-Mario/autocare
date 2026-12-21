@@ -55,10 +55,12 @@ function VehicleDetail({ id, version, message, onEdit, onChangeOwner, onDeactiva
                 Реактивирај
               </Button>
             )}
-            <Button variant="destructive" size="sm" onClick={() => onDelete(vehicle)}>
-              <Trash2 aria-hidden="true" />
-              Избриши
-            </Button>
+            {vehicle.workOrderCount === 0 && (
+              <Button variant="destructive" size="sm" onClick={() => onDelete(vehicle)}>
+                <Trash2 aria-hidden="true" />
+                Избриши
+              </Button>
+            )}
           </div>
 
           <DetailList

@@ -85,7 +85,7 @@ export default function CustomerList() {
     setConfirming({
       title: `Да се деактивира ${fullName(customer)}?`,
       description:
-        'Клиентот нема да се прикажува во листата и нема да може да се избере како сопственик. Неговите возила остануваат, а клиентот може повторно да се активира.',
+        'Клиентот нема да се прикажува во листата и нема да може да се избере како сопственик, а за неговите возила нема да може да се отвори нов налог додека повторно не се активира. Ако има возило во сервисот, прво завршете го или откажете го налогот.',
       confirmLabel: 'Деактивирај',
       savingLabel: 'Се деактивира…',
       destructive: true,
@@ -100,7 +100,7 @@ export default function CustomerList() {
     setMessage(null)
     setConfirming({
       title: `Да се избрише ${fullName(customer)}?`,
-      description: 'Клиентот нема возила. Бришењето не може да се врати.',
+      description: 'Клиентот нема возила и сервисни налози. Бришењето не може да се врати.',
       confirmLabel: 'Избриши',
       savingLabel: 'Се брише…',
       destructive: true,
@@ -264,7 +264,7 @@ function CustomerRow({ customer, onOpen, onEdit, onDeactivate, onReactivate, onD
             Реактивирај
           </DropdownMenuItem>
         )}
-        {customer.vehicleCount === 0 && (
+        {customer.vehicleCount === 0 && customer.workOrderCount === 0 && (
           <DropdownMenuItem variant="destructive" onSelect={() => onDelete(customer)}>
             <Trash2 aria-hidden="true" />
             Избриши

@@ -1,16 +1,24 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { AuthProvider } from '@/auth/AuthContext'
 import App from '@/components/App/App'
 import '@/index.css'
 
+// The routes themselves are in App. Only a router made this way can hold back leaving a page with unsaved changes.
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: <App />,
+    errorElement: <p className="p-6">Страницата не може да се прикаже. Освежете ја и обидете се повторно.</p>,
+  },
+])
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
   </StrictMode>,
 )

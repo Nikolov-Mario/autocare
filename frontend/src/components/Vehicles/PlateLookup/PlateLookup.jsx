@@ -1,17 +1,15 @@
-import { TriangleAlert } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import InactiveSwitch from '@/components/Common/InactiveSwitch/InactiveSwitch'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
+import PlateWarning from '@/components/Common/PlateWarning/PlateWarning'
 import SearchInput from '@/components/Common/SearchInput/SearchInput'
 import { FUEL_TYPE_LABELS } from '@/constants/labels'
 import vehicleRepository from '@/repository/vehicleRepository'
-import { vehicleName } from '@/util/format'
+import { hasCyrillic, vehicleName } from '@/util/format'
 import { usePagedList } from '@/util/usePagedList'
 import { cn } from '@/lib/utils'
-
-const CYRILLIC = /\p{Script=Cyrillic}/u
 
 /** A mechanic's vehicles screen: finds vehicles by plate. It never shows the owner or the admin's notes. */
 export default function PlateLookup() {
@@ -37,11 +35,8 @@ export default function PlateLookup() {
             onChange={list.setSearch}
           />
           <div id="plate-hint" aria-live="polite" className="text-xs">
-            {CYRILLIC.test(list.search) ? (
-              <p className="flex gap-1.5 text-destructive">
-                <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
-                Внесовте кирилични букви. Сменете ја тастатурата на латиница, на пр. SK 1234 AB.
-              </p>
+            {hasCyrillic(list.search) ? (
+              <PlateWarning />
             ) : (
               <p className="text-muted-foreground">Табличките се пишуваат со латинични букви, на пр. SK 1234 AB.</p>
             )}

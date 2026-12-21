@@ -27,8 +27,8 @@ import static mk.ukim.finki.autocare.model.enumerations.FuelType.PETROL;
  *   <li>Зоран Димовски's 4 company cars</li>
  *   <li>Методија Јанев's BMW with the German plate M-JA 4521</li>
  * </ul>
- * Four customers own no vehicle (Чедомир Пешевски, Илија Најдовски, Мирослав Ангелов, Огнен Костов), so they
- * can be deleted. No vehicle uses Alfa Romeo, Jeep, Land Rover, Lexus or Porsche. No demo vehicle has
+ * Four customers own no vehicle. Илија Најдовски, Мирослав Ангелов and Огнен Костов can be deleted; Чедомир Пешевски
+ * can't, because one of the {@link DemoWorkOrders} was done for that customer. No vehicle uses Alfa Romeo, Jeep, Land Rover, Lexus or Porsche. No demo vehicle has
  * SK 777 XY, which the checklist creates.
  */
 final class DemoVehicles {

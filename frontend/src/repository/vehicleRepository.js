@@ -11,6 +11,9 @@ const vehicleRepository = {
     axios.get('/vehicles/lookup', {
       params: { page, plate: search || undefined, includeInactive: includeInactive || undefined },
     }),
+  // Only vehicles that can come in: active, of an active customer. Always sorted by plate.
+  findForWorkOrder: ({ page = 0, search = '' } = {}) =>
+    axios.get('/vehicles/for-work-order', { params: { page, search: search || undefined } }),
   findById: (id) => axios.get(`/vehicles/${id}`),
   add: (vehicle) => axios.post('/vehicles/add', vehicle),
   edit: (id, vehicle) => axios.put(`/vehicles/edit/${id}`, vehicle),

@@ -11,7 +11,7 @@ import { MENUS } from '@/components/Layout/menu'
 
 /** The frame around every page after login: the menu on the left (a side panel on phones) and the header. */
 export default function AppLayout() {
-  const { user, logout, refresh } = useAuth()
+  const { user, refresh } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -23,11 +23,6 @@ export default function AppLayout() {
   }, [pathname, refresh])
 
   const items = MENUS[user.role] ?? []
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
-  }
 
   return (
     <div className="min-h-svh md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -78,7 +73,7 @@ export default function AppLayout() {
               <div className="truncate text-sm font-medium">{user.name}</div>
               <div className="hidden text-xs text-muted-foreground sm:block">{ROLE_LABELS[user.role]}</div>
             </div>
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/logout')}>
               <LogOut aria-hidden="true" />
               Одјава
             </Button>

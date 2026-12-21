@@ -92,3 +92,13 @@ export function fullName(customer) {
 export function vehicleName(vehicle) {
   return vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.year}` : ''
 }
+
+/** "152 300 km" */
+export function formatMileage(mileage) {
+  return `${String(mileage).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0km`
+}
+
+/** Whether a plate search has Cyrillic letters, which never match a plate. */
+export function hasCyrillic(text) {
+  return /\p{Script=Cyrillic}/u.test(text)
+}

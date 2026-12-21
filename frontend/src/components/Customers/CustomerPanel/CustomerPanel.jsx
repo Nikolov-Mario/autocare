@@ -54,7 +54,7 @@ function CustomerDetail({ id, version, message, onEdit, onDeactivate, onReactiva
                 Реактивирај
               </Button>
             )}
-            {customer.vehicles.length === 0 && (
+            {customer.vehicles.length === 0 && customer.workOrderCount === 0 && (
               <Button variant="destructive" size="sm" onClick={() => onDelete(customer)}>
                 <Trash2 aria-hidden="true" />
                 Избриши

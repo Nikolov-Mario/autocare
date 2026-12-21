@@ -6,12 +6,16 @@ import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.SecurityQuestion;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.MakeRepository;
+import mk.ukim.finki.autocare.repository.PartLineRepository;
 import mk.ukim.finki.autocare.repository.SecurityQuestionRepository;
 import mk.ukim.finki.autocare.repository.UserRepository;
 import mk.ukim.finki.autocare.repository.VehicleRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderRepository;
+import mk.ukim.finki.autocare.repository.WorkOrderStatusChangeRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
@@ -19,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -31,8 +36,8 @@ import java.util.stream.Collectors;
  *   <li>Always: fills the preset list of security questions when it is empty.</li>
  *   <li>Always: fills the car make catalog when it is empty. A catalog with any makes in it is left alone,
  *       so the admin's own changes stay.</li>
- *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics, the demo customers and
- *       their vehicles.
+ *   <li>With the {@code dev} profile, on an empty database only: adds the demo mechanics, the demo customers,
+ *       their vehicles and the vehicles' work orders.
  *       A database that already has users is left alone, so nothing typed in the app is overwritten.</li>
  * </ul>
  * The demo logins are listed in the root README.md.
@@ -83,20 +88,30 @@ public class DataInitializer implements CommandLineRunner {
     private final MakeRepository makeRepository;
     private final CustomerRepository customerRepository;
     private final VehicleRepository vehicleRepository;
+    private final WorkOrderRepository workOrderRepository;
+    private final PartLineRepository partLineRepository;
+    private final WorkOrderStatusChangeRepository statusChangeRepository;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
+    private final Clock clock;
 
     public DataInitializer(UserRepository userRepository, SecurityQuestionRepository securityQuestionRepository,
                            MakeRepository makeRepository, CustomerRepository customerRepository,
-                           VehicleRepository vehicleRepository, PasswordEncoder passwordEncoder,
-                           Environment environment) {
+                           VehicleRepository vehicleRepository, WorkOrderRepository workOrderRepository,
+                           PartLineRepository partLineRepository,
+                           WorkOrderStatusChangeRepository statusChangeRepository, PasswordEncoder passwordEncoder,
+                           Environment environment, Clock clock) {
         this.userRepository = userRepository;
         this.securityQuestionRepository = securityQuestionRepository;
         this.makeRepository = makeRepository;
         this.customerRepository = customerRepository;
         this.vehicleRepository = vehicleRepository;
+        this.workOrderRepository = workOrderRepository;
+        this.partLineRepository = partLineRepository;
+        this.statusChangeRepository = statusChangeRepository;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
+        this.clock = clock;
     }
 
     @Override
@@ -110,7 +125,7 @@ public class DataInitializer implements CommandLineRunner {
 
         if (emptyDatabase && this.environment.matchesProfiles("dev")) {
             addDemoMechanics();
-            addDemoCustomersAndVehicles();
+            addDemoCustomersVehiclesAndWorkOrders();
         }
     }
 
@@ -149,8 +164,11 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Added {} demo mechanics", DEMO_MECHANICS.size());
     }
 
-    /** The demo vehicles name their owners by phone and their makes by name, from the lists just saved. */
-    private void addDemoCustomersAndVehicles() {
+    /**
+     * The demo vehicles name their owners by phone and their makes by name, and the demo work orders name their
+     * vehicles by plate, all from the lists just saved.
+     */
+    private void addDemoCustomersVehiclesAndWorkOrders() {
         List<Customer> customers = DemoCustomers.ALL.stream().map(DemoCustomers.DemoCustomer::toCustomer).toList();
         this.customerRepository.saveAll(customers);
         log.info("Added {} demo customers", customers.size());
@@ -164,5 +182,23 @@ public class DataInitializer implements CommandLineRunner {
                 .toList();
         this.vehicleRepository.saveAll(vehicles);
         log.info("Added {} demo vehicles", vehicles.size());
+
+        addDemoWorkOrders(vehicles, customersByPhone);
+    }
+
+    private void addDemoWorkOrders(List<Vehicle> vehicles, Map<String, Customer> customersByPhone) {
+        Map<String, Vehicle> vehiclesByPlate = vehicles.stream()
+                .collect(Collectors.toMap(Vehicle::getPlate, Function.identity()));
+        Map<String, User> usersByUsername = this.userRepository.findAll().stream()
+                .collect(Collectors.toMap(User::getUsername, Function.identity()));
+        DemoTimeline timeline = new DemoTimeline(this.clock);
+
+        for (DemoWorkOrder demo : DemoWorkOrders.ALL) {
+            WorkOrder workOrder = demo.toWorkOrder(vehiclesByPlate, customersByPhone, usersByUsername, timeline);
+            this.workOrderRepository.save(workOrder);
+            this.partLineRepository.saveAll(demo.toParts(workOrder));
+            this.statusChangeRepository.saveAll(demo.toStatusLog(workOrder, usersByUsername, timeline));
+        }
+        log.info("Added {} demo work orders", DemoWorkOrders.ALL.size());
     }
 }

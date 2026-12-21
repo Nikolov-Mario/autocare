@@ -14,8 +14,9 @@ import { useKept } from '@/util/useKept'
 
 /**
  * Asks before an action. It opens while `action` is set:
- * {title, description, confirmLabel, savingLabel, destructive, run}. `run` does the work and returns a promise;
- * the dialog stays open until it's done, and shows the server's message if it's refused.
+ * {title, description, confirmLabel, savingLabel, cancelLabel, destructive, run}. `run` does the work and returns a
+ * promise; the dialog stays open until it's done, and shows the server's message if it's refused. The button that
+ * only closes the dialog says "Откажи", unless `cancelLabel` has something clearer.
  */
 export default function ConfirmDialog({ action, onClose }) {
   const shown = useKept(action)
@@ -51,7 +52,7 @@ export default function ConfirmDialog({ action, onClose }) {
         </AlertDialogHeader>
         <FormMessage>{error}</FormMessage>
         <AlertDialogFooter>
-          <AlertDialogCancel>Откажи</AlertDialogCancel>
+          <AlertDialogCancel>{shown?.cancelLabel ?? 'Откажи'}</AlertDialogCancel>
           <AlertDialogAction
             variant={shown?.destructive ? 'destructive' : 'default'}
             onClick={handleConfirm}
