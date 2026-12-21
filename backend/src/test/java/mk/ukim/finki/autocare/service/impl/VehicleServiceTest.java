@@ -2,18 +2,24 @@ package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Make;
+import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
 import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
 import mk.ukim.finki.autocare.model.enumerations.FuelType;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleInShopException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleInUseException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.VinAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.YearOutOfRangeException;
@@ -40,6 +46,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -58,7 +65,7 @@ import static org.mockito.Mockito.when;
 /**
  * The vehicle rules in the service: plate and VIN stored normalised and unique, deactivated vehicles included,
  * with the existing vehicle and its owner named; the year from 1950 to next year; vehicles added for and moved to
- * active customers only; the list's search and sort fields; and the plate lookup.
+ * active customers only; what work orders stand in the way of; the lists' search and sort fields; and the plate lookup.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -353,6 +360,64 @@ class VehicleServiceTest {
     }
 
     @Test
+    void delete_ofAVehicleWithWorkOrders_isRefused_sayingHowMany() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        when(this.vehicleRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(golf));
+        when(this.workOrderRepository.countByVehicle(golf)).thenReturn(5L);
+
+        assertThatThrownBy(() -> this.service.delete(20L))
+                .isInstanceOfSatisfying(VehicleInUseException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("VEHICLE_IN_USE");
+                    assertThat(ex.getMessage()).isEqualTo("Возилото SK 1234 AB не може да се избрише: "
+                            + "има 5 сервисни налози. Можете да го деактивирате.");
+                    assertThat(ex.getDetails())
+                            .isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB", "workOrderCount", 5L));
+                });
+        verify(this.vehicleRepository, never()).delete(any());
+    }
+
+    @Test
+    void deactivate_ofACarInTheShop_isRefused_namingTheNewestJob_andCountingTheOther() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        givenInTheShop(golf);
+
+        assertThatThrownBy(() -> this.service.deactivate(20L))
+                .isInstanceOfSatisfying(VehicleInShopException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("VEHICLE_IN_SHOP");
+                    assertThat(ex.getField()).isNull();
+                    assertThat(ex.getMessage()).isEqualTo("Возилото SK 1234 AB не може да се деактивира додека е во "
+                            + "сервисот: налог од 16.12.2026, „Отворен“ (Не работи климата), и уште еден налог. "
+                            + "Прво завршете ги или откажете ги налозите.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB",
+                            "workOrderId", 2L, "status", WorkOrderStatus.OPEN, "inShopCount", 2));
+                });
+        assertThat(golf.isActive()).isTrue();
+    }
+
+    @Test
+    void changeOwner_ofACarInTheShop_isRefused_unlessItIsTheCurrentOwnerAgain() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        givenInTheShop(golf);
+        when(this.customerRepository.findById(10L)).thenReturn(Optional.of(this.ana));
+
+        assertThatThrownBy(() -> this.service.changeOwner(20L, new OwnerChangeDto(12L)))
+                .isInstanceOfSatisfying(VehicleInShopException.class, ex -> assertThat(ex.getMessage()).startsWith(
+                        "Сопственикот на SK 1234 AB не може да се смени додека возилото е во сервисот: налог од "));
+        assertThat(golf.getOwner()).isSameAs(this.ana);
+
+        assertThat(this.service.changeOwner(20L, new OwnerChangeDto(10L)).owner().id()).isEqualTo(10L);
+    }
+
+    @Test
+    void theVehiclesForAWorkOrder_withAnySort_areRefused() {
+        assertThatThrownBy(() -> this.service.findForWorkOrder("sk", PageRequest.of(0, 20, Sort.by("plate"))))
+                .isInstanceOfSatisfying(SortNotSupportedException.class,
+                        ex -> assertThat(ex.getDetails()).containsEntry("sort", "plate"));
+    }
+
+    @Test
     void anUnknownVehicle_isNotFound() {
         when(this.vehicleRepository.findById(404L)).thenReturn(Optional.empty());
 
@@ -475,6 +540,20 @@ class VehicleServiceTest {
         when(this.customerRepository.findById(owner.getId())).thenReturn(Optional.of(owner));
         when(this.makeRepository.findById(1L)).thenReturn(Optional.of(this.volkswagen));
         when(this.vehicleRepository.save(any(Vehicle.class))).thenAnswer(call -> call.getArgument(0));
+    }
+
+    /** The car came in yesterday, and an old job of an earlier visit is reopened next to that one. */
+    private void givenInTheShop(Vehicle car) {
+        WorkOrder reopened = new WorkOrder(car, car.getOwner(), WorkOrderStatus.IN_PROGRESS, "Редовен сервис");
+        reopened.setId(1L);
+        WorkOrder newest = new WorkOrder(car, car.getOwner(), WorkOrderStatus.OPEN, "Не работи климата");
+        newest.setId(2L);
+        when(this.vehicleRepository.findByIdForUpdate(car.getId())).thenReturn(Optional.of(car));
+        when(this.workOrderRepository.findArrivalsByVehicle(car, WorkOrderStatus.IN_SHOP)).thenReturn(List.of(
+                new WorkOrderStatusChange(newest, null, WorkOrderStatus.OPEN, new User(),
+                        Instant.parse("2026-12-16T08:00:00Z")),
+                new WorkOrderStatusChange(reopened, null, WorkOrderStatus.OPEN, new User(),
+                        Instant.parse("2026-11-02T08:00:00Z"))));
     }
 
     private void stubSearch() {

@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.model.exceptions;
 
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -16,29 +17,32 @@ import java.util.Map;
  */
 public class VehicleInShopException extends ConflictException {
 
-    private VehicleInShopException(String refusal, Vehicle vehicle, List<WorkOrder> newestFirst, ZoneId shopZone) {
+    private VehicleInShopException(String refusal, Vehicle vehicle, WorkOrder newest,
+                                   List<WorkOrderStatusChange> newestFirst, ZoneId shopZone) {
         super("VEHICLE_IN_SHOP", refusal.formatted(vehicle.getPlate()) + ": "
                         + WorkOrderNames.finishFirst(newestFirst, shopZone),
                 Map.of("vehicleId", vehicle.getId(), "plate", vehicle.getPlate(),
-                        "workOrderId", newestFirst.getFirst().getId(), "status", newestFirst.getFirst().getStatus(),
+                        "workOrderId", newest.getId(), "status", newest.getStatus(),
                         "inShopCount", newestFirst.size()));
     }
 
     /**
-     * @param newestFirst the car's unfinished work orders, at least one
+     * @param newestFirst when the car came in for each of its unfinished work orders, at least one
      * @param shopZone    the shop's time zone, for the day in the message
      */
-    public static VehicleInShopException onDeactivate(Vehicle vehicle, List<WorkOrder> newestFirst, ZoneId shopZone) {
+    public static VehicleInShopException onDeactivate(Vehicle vehicle, List<WorkOrderStatusChange> newestFirst,
+                                                      ZoneId shopZone) {
         return new VehicleInShopException("Возилото %s не може да се деактивира додека е во сервисот",
-                vehicle, newestFirst, shopZone);
+                vehicle, newestFirst.getFirst().getWorkOrder(), newestFirst, shopZone);
     }
 
     /**
-     * @param newestFirst the car's unfinished work orders, at least one
+     * @param newestFirst when the car came in for each of its unfinished work orders, at least one
      * @param shopZone    the shop's time zone, for the day in the message
      */
-    public static VehicleInShopException onChangeOwner(Vehicle vehicle, List<WorkOrder> newestFirst, ZoneId shopZone) {
+    public static VehicleInShopException onChangeOwner(Vehicle vehicle, List<WorkOrderStatusChange> newestFirst,
+                                                       ZoneId shopZone) {
         return new VehicleInShopException("Сопственикот на %s не може да се смени додека возилото е во сервисот",
-                vehicle, newestFirst, shopZone);
+                vehicle, newestFirst.getFirst().getWorkOrder(), newestFirst, shopZone);
     }
 }

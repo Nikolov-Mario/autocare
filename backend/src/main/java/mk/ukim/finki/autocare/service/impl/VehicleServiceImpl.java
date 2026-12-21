@@ -3,7 +3,7 @@ package mk.ukim.finki.autocare.service.impl;
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.Vehicle;
-import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
@@ -151,7 +151,7 @@ public class VehicleServiceImpl implements VehicleService {
     public VehicleResponse changeOwner(Long id, OwnerChangeDto dto) {
         Vehicle vehicle = getForUpdate(id);
         if (!vehicle.getOwner().getId().equals(dto.ownerId())) {
-            List<WorkOrder> inShop = findInShop(vehicle);
+            List<WorkOrderStatusChange> inShop = findInShop(vehicle);
             if (!inShop.isEmpty()) {
                 throw VehicleInShopException.onChangeOwner(vehicle, inShop, this.clock.getZone());
             }
@@ -175,7 +175,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Transactional
     public VehicleResponse deactivate(Long id) {
         Vehicle vehicle = getForUpdate(id);
-        List<WorkOrder> inShop = findInShop(vehicle);
+        List<WorkOrderStatusChange> inShop = findInShop(vehicle);
         if (!inShop.isEmpty()) {
             throw VehicleInShopException.onDeactivate(vehicle, inShop, this.clock.getZone());
         }
@@ -200,9 +200,12 @@ public class VehicleServiceImpl implements VehicleService {
         return this.vehicleRepository.findByIdForUpdate(id).orElseThrow(() -> new VehicleNotFoundException(id));
     }
 
-    /** The car's unfinished work orders, the newest first. There can be two: an old one reopened next to a new one. */
-    private List<WorkOrder> findInShop(Vehicle vehicle) {
-        return this.workOrderRepository.findByVehicleAndStatusInOrderByIdDesc(vehicle, WorkOrderStatus.IN_SHOP);
+    /**
+     * When the car came in for each of its unfinished work orders, the last arrival first. There can be two: an old
+     * one reopened next to a new one.
+     */
+    private List<WorkOrderStatusChange> findInShop(Vehicle vehicle) {
+        return this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP);
     }
 
     private VehicleResponse response(Vehicle vehicle) {

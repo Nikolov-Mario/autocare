@@ -1,7 +1,7 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.Customer;
-import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.CustomerDetailResponse;
 import mk.ukim.finki.autocare.model.dto.CustomerDto;
 import mk.ukim.finki.autocare.model.dto.CustomerResponse;
@@ -126,7 +126,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Transactional
     public CustomerResponse deactivate(Long id) {
         Customer customer = getForUpdate(id);
-        List<WorkOrder> inShop = this.workOrderRepository.findByCustomerAndStatusInOrderByIdDesc(customer,
+        List<WorkOrderStatusChange> inShop = this.workOrderRepository.findArrivalsByCustomer(customer,
                 WorkOrderStatus.IN_SHOP);
         if (!inShop.isEmpty()) {
             throw new CustomerVehicleInShopException(customer, inShop, this.clock.getZone());

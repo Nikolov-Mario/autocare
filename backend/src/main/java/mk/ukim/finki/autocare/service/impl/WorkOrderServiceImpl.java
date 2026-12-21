@@ -239,9 +239,9 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         if (!owner.isActive()) {
             throw new CustomerInactiveException(owner, VEHICLE_FIELD);
         }
-        this.workOrderRepository.findFirstByVehicleAndStatusInOrderByIdDesc(vehicle, WorkOrderStatus.IN_SHOP)
-                .ifPresent(existing -> {
-                    throw new VehicleAlreadyInShopException(existing, this.clock.getZone());
+        this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP).stream().findFirst()
+                .ifPresent(arrival -> {
+                    throw new VehicleAlreadyInShopException(arrival, this.clock.getZone());
                 });
         return vehicle;
     }

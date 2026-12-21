@@ -1,10 +1,17 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.Customer;
+import mk.ukim.finki.autocare.model.Make;
+import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.Vehicle;
+import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.CustomerDto;
 import mk.ukim.finki.autocare.model.dto.CustomerResponse;
+import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInUseException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.CustomerVehicleInShopException;
 import mk.ukim.finki.autocare.model.exceptions.PhoneAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
@@ -22,6 +29,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -38,8 +47,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * The customer rules in the service: the phone is stored normalised and unique, deactivated customers included;
- * only a customer without vehicles can be deleted, while owning some doesn't stop a deactivation; the list's search,
- * order and sort fields.
+ * only a customer without vehicles and work orders can be deleted, while owning some doesn't stop a deactivation, but a
+ * car in the shop does; the list's search, order and sort fields.
  */
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
@@ -165,6 +174,25 @@ class CustomerServiceTest {
     }
 
     @Test
+    void delete_ofACustomerWithWorkOrders_isRefused_sayingHowMany_alsoWithoutAnyVehicle() {
+        Customer zoran = customer(3L, "Зоран", "Димовски", true);
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(zoran));
+        when(this.workOrderRepository.countByCustomer(zoran)).thenReturn(5L);
+
+        assertThatThrownBy(() -> this.service.delete(3L))
+                .isInstanceOfSatisfying(CustomerInUseException.class, ex -> {
+                    assertThat(ex.getMessage()).isEqualTo("Клиентот Зоран Димовски не може да се избрише: "
+                            + "има 5 сервисни налози. Можете да го деактивирате.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "vehicleCount", 0L,
+                            "workOrderCount", 5L));
+                });
+
+        when(this.customerRepository.countVehicles(3L)).thenReturn(2L);
+        assertThatThrownBy(() -> this.service.delete(3L)).hasMessageContaining("има 2 возила и 5 сервисни налози.");
+        verify(this.customerRepository, never()).delete(any());
+    }
+
+    @Test
     void delete_ofACustomerWithoutVehicles_deletesThem() {
         Customer unused = customer(4L, "Без", "Возила", true);
         when(this.customerRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(unused));
@@ -186,6 +214,32 @@ class CustomerServiceTest {
         assertThat(zoran.isActive()).isFalse();
         assertThat(response.active()).isFalse();
         assertThat(response.vehicleCount()).isEqualTo(4);
+    }
+
+    @Test
+    void deactivate_whileACarIsInTheShopForThem_isRefused_namingIt_andTheyStayActive() {
+        Customer zoran = customer(3L, "Зоран", "Димовски", true);
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(zoran));
+        Vehicle punto = new Vehicle("KU 2202 AD", "KU2202AD", new Make("Fiat"), "Punto", 2009, zoran);
+        punto.setId(20L);
+        WorkOrder job = new WorkOrder(punto, zoran, WorkOrderStatus.IN_PROGRESS, "Не работи климата");
+        job.setId(1L);
+        when(this.workOrderRepository.findArrivalsByCustomer(zoran, WorkOrderStatus.IN_SHOP)).thenReturn(List.of(
+                new WorkOrderStatusChange(job, null, WorkOrderStatus.OPEN, new User(),
+                        Instant.parse("2026-12-19T08:00:00Z"))));
+
+        assertThatThrownBy(() -> this.service.deactivate(3L))
+                .isInstanceOfSatisfying(CustomerVehicleInShopException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("CUSTOMER_VEHICLE_IN_SHOP");
+                    assertThat(ex.getMessage()).isEqualTo("Клиентот Зоран Димовски не може да се деактивира додека има "
+                            + "возило во сервисот: KU 2202 AD, налог од 19.12.2026, „Во тек“ (Не работи климата). "
+                            + "Прво завршете го или откажете го налогот.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "name", "Зоран Димовски",
+                            "vehicleId", 20L, "plate", "KU 2202 AD", "workOrderId", 1L,
+                            "status", WorkOrderStatus.IN_PROGRESS, "inShopCount", 1));
+                });
+        assertThat(zoran.isActive()).isTrue();
     }
 
     @Test

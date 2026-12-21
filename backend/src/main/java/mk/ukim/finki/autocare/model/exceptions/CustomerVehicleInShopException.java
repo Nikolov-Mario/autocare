@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.model.exceptions;
 
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -15,15 +16,16 @@ import java.util.Map;
 public class CustomerVehicleInShopException extends ConflictException {
 
     /**
-     * @param newestFirst the unfinished work orders done for the customer, at least one
+     * @param newestFirst when the car came in for each unfinished work order done for the customer, at least one
      * @param shopZone    the shop's time zone, for the day in the message
      */
-    public CustomerVehicleInShopException(Customer customer, List<WorkOrder> newestFirst, ZoneId shopZone) {
-        this(customer, newestFirst.getFirst(), newestFirst, shopZone);
+    public CustomerVehicleInShopException(Customer customer, List<WorkOrderStatusChange> newestFirst,
+                                          ZoneId shopZone) {
+        this(customer, newestFirst.getFirst().getWorkOrder(), newestFirst, shopZone);
     }
 
-    private CustomerVehicleInShopException(Customer customer, WorkOrder newest, List<WorkOrder> newestFirst,
-                                           ZoneId shopZone) {
+    private CustomerVehicleInShopException(Customer customer, WorkOrder newest,
+                                           List<WorkOrderStatusChange> newestFirst, ZoneId shopZone) {
         super("CUSTOMER_VEHICLE_IN_SHOP",
                 "Клиентот %s %s не може да се деактивира додека има возило во сервисот: %s, %s"
                         .formatted(customer.getFirstName(), customer.getLastName(), newest.getVehicle().getPlate(),

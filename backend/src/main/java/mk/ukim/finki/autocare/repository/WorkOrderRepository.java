@@ -5,6 +5,7 @@ import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,19 +29,27 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     @Query("select w from WorkOrder w where w.id = :id")
     Optional<WorkOrder> findByIdForUpdate(Long id);
 
-    /** The vehicle's newest work order in one of these statuses. */
-    Optional<WorkOrder> findFirstByVehicleAndStatusInOrderByIdDesc(Vehicle vehicle,
-                                                                   Collection<WorkOrderStatus> statuses);
-
-    /** All the vehicle's work orders in one of these statuses, the newest first. */
-    List<WorkOrder> findByVehicleAndStatusInOrderByIdDesc(Vehicle vehicle, Collection<WorkOrderStatus> statuses);
+    /**
+     * When the vehicle came in for each of its work orders in one of these statuses, the last arrival first. That's
+     * the status log's one line to {@code OPEN}, which every work order in the shop has; it comes with its work order.
+     */
+    @Query("""
+            select arrival from WorkOrderStatusChange arrival
+            join fetch arrival.workOrder w join fetch w.vehicle
+            where arrival.toStatus = OPEN and w.vehicle = :vehicle and w.status in :statuses
+            order by arrival.changedAt desc, w.id desc""")
+    List<WorkOrderStatusChange> findArrivalsByVehicle(Vehicle vehicle, Collection<WorkOrderStatus> statuses);
 
     /**
-     * The work orders in one of these statuses that are done for this customer, the newest first, each with its
-     * vehicle, which may have another owner by now.
+     * The same for the work orders that are done for this customer, each with its vehicle, which may have another
+     * owner by now.
      */
-    @EntityGraph(attributePaths = "vehicle")
-    List<WorkOrder> findByCustomerAndStatusInOrderByIdDesc(Customer customer, Collection<WorkOrderStatus> statuses);
+    @Query("""
+            select arrival from WorkOrderStatusChange arrival
+            join fetch arrival.workOrder w join fetch w.vehicle
+            where arrival.toStatus = OPEN and w.customer = :customer and w.status in :statuses
+            order by arrival.changedAt desc, w.id desc""")
+    List<WorkOrderStatusChange> findArrivalsByCustomer(Customer customer, Collection<WorkOrderStatus> statuses);
 
     /**
      * The mechanic's work orders in one of these statuses that have never been completed, locked until the transaction

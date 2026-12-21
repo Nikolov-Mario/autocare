@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.model.exceptions;
 
 import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -9,6 +10,9 @@ import java.util.List;
 /**
  * How an error message names a work order, and how it counts them. Work orders have no number, so it says the day the
  * car came in, the status and the start of the reason: "налог од 21.12.2026, „Отворен“ (Чука напред лево при кочење)".
+ * <p>
+ * The day comes from the work order's arrival, its status log line to {@code OPEN}. The record itself can be older: a
+ * booking is made before the car comes.
  */
 final class WorkOrderNames {
 
@@ -20,8 +24,9 @@ final class WorkOrderNames {
     private WorkOrderNames() {
     }
 
-    static String of(WorkOrder workOrder, ZoneId shopZone) {
-        return "налог од %s, „%s“ (%s)".formatted(DAY.format(workOrder.getCreatedAt().atZone(shopZone)),
+    static String of(WorkOrderStatusChange arrival, ZoneId shopZone) {
+        WorkOrder workOrder = arrival.getWorkOrder();
+        return "налог од %s, „%s“ (%s)".formatted(DAY.format(arrival.getChangedAt().atZone(shopZone)),
                 StatusNames.of(workOrder.getStatus()), startOf(workOrder.getReason()));
     }
 
@@ -29,7 +34,7 @@ final class WorkOrderNames {
      * The unfinished work orders that stand in the way of a change, and what to do about them: the newest one is named,
      * the others are only counted. "налог од … (…), и уште 2 налози. Прво завршете ги или откажете ги налозите."
      */
-    static String finishFirst(List<WorkOrder> newestFirst, ZoneId shopZone) {
+    static String finishFirst(List<WorkOrderStatusChange> newestFirst, ZoneId shopZone) {
         String newest = of(newestFirst.getFirst(), shopZone);
         int others = newestFirst.size() - 1;
         return others == 0
