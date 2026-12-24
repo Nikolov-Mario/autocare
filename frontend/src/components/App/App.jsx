@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { useAuth } from '@/auth/AuthContext'
 import RequireRole from '@/auth/RequireRole'
 import { landingPath } from '@/auth/roles'
+import AppointmentsPage from '@/components/Appointments/AppointmentsPage/AppointmentsPage'
 import LoginPage from '@/components/Auth/LoginPage/LoginPage'
 import LogoutPage from '@/components/Auth/LogoutPage/LogoutPage'
 import PasswordRecoveryPage from '@/components/Auth/PasswordRecoveryPage/PasswordRecoveryPage'
@@ -20,6 +21,7 @@ import WorkOrderPage from '@/components/WorkOrders/WorkOrderPage/WorkOrderPage'
 
 // The pages built so far; the others show a placeholder.
 const SCREENS = {
+  [PAGES.appointments.path]: AppointmentsPage,
   [PAGES.workOrders.path]: WorkOrderBoard,
   [PAGES.customers.path]: CustomerList,
   [PAGES.vehicles.path]: VehiclesPage,

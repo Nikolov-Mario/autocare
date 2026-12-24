@@ -15,10 +15,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -27,10 +31,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.BOOKED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.CANCELLED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.COMPLETED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.IN_PROGRESS;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.IN_SHOP;
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.NO_SHOW;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.OPEN;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.WAITING_FOR_PARTS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +52,8 @@ class DemoWorkOrdersTest {
     /** Every move between two statuses there is; the first line of a log has no "from". */
     private static final Set<String> MOVES = Set.of("null-OPEN", "OPEN-IN_PROGRESS", "IN_PROGRESS-WAITING_FOR_PARTS",
             "WAITING_FOR_PARTS-IN_PROGRESS", "IN_PROGRESS-COMPLETED", "COMPLETED-IN_PROGRESS", "OPEN-CANCELLED",
-            "IN_PROGRESS-CANCELLED", "WAITING_FOR_PARTS-CANCELLED");
+            "IN_PROGRESS-CANCELLED", "WAITING_FOR_PARTS-CANCELLED", "null-BOOKED", "BOOKED-OPEN", "BOOKED-CANCELLED",
+            "BOOKED-NO_SHOW");
 
     private record Demo(WorkOrder workOrder, List<PartLine> parts, List<WorkOrderStatusChange> log) {
 
@@ -58,8 +65,14 @@ class DemoWorkOrdersTest {
             return this.workOrder.getStatus();
         }
 
+        /** When the car came in, or null for a booking whose car isn't here (yet). */
         Instant arrival() {
-            return this.log.getFirst().getChangedAt();
+            return this.log.stream().filter(line -> line.getToStatus() == OPEN).findFirst()
+                    .map(WorkOrderStatusChange::getChangedAt).orElse(null);
+        }
+
+        LocalDateTime scheduledAt() {
+            return this.workOrder.getScheduledAt();
         }
 
         Instant lastChange() {
@@ -97,7 +110,89 @@ class DemoWorkOrdersTest {
         });
         assertThat(demos).filteredOn(demo -> demo.status() == COMPLETED && !demo.lastChange().isBefore(startOfToday))
                 .as("completed today").hasSize(3);
-        assertThat(demos).filteredOn(demo -> !demo.arrival().isBefore(startOfToday)).as("came in today").hasSize(4);
+        assertThat(demos).filteredOn(demo -> demo.arrival() != null && !demo.arrival().isBefore(startOfToday))
+                .as("came in today").hasSize(4);
+        assertThat(demos).allSatisfy(demo -> {
+            boolean wasBooked = demo.log().getFirst().getToStatus() == BOOKED;
+            assertThat(demo.scheduledAt() != null).isEqualTo(wasBooked);
+            if (wasBooked) {
+                // Booked before its time, for a whole minute, and marked as a no-show only once that time had come.
+                Instant bookedFor = demo.scheduledAt().atZone(SHOP_ZONE).toInstant();
+                assertThat(demo.log().getFirst().getChangedAt()).isBefore(bookedFor);
+                assertThat(demo.scheduledAt()).isEqualTo(demo.scheduledAt().truncatedTo(ChronoUnit.MINUTES));
+                assertThat(demo.status() != NO_SHOW || !demo.lastChange().isBefore(bookedFor)).isTrue();
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "2026-12-21T10:30", // Monday
+            "2026-12-22T10:30",
+            "2026-12-23T07:15", // before the shop opens
+            "2026-12-24T00:00", // midnight exactly
+            "2026-12-25T23:59",
+            "2026-12-26T10:30", // Saturday
+            "2026-12-27T10:30"}) // Sunday
+    void theCalendar_hasBookingsTodayThisWeekAndNext_wheneverTheBackendStarts(String now) {
+        LocalDateTime start = LocalDateTime.parse(now);
+        LocalDate today = start.toLocalDate();
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        List<Demo> booked = demosAt(start.atZone(SHOP_ZONE).toInstant()).stream()
+                .filter(demo -> demo.scheduledAt() != null).toList();
+
+        assertThat(booked).filteredOn(demo -> demo.scheduledAt().toLocalDate().equals(today)).as("today")
+                .extracting(Demo::status).containsExactlyInAnyOrder(OPEN, OPEN, CANCELLED, NO_SHOW, BOOKED, BOOKED);
+        assertThat(booked).filteredOn(demo -> !demo.scheduledAt().toLocalDate().isBefore(monday)
+                && demo.scheduledAt().toLocalDate().isBefore(monday.plusWeeks(2))).as("this week and next")
+                .hasSizeBetween(28, 38);
+        assertThat(booked).filteredOn(demo -> !demo.scheduledAt().toLocalDate().equals(today)).allSatisfy(demo -> {
+            assertThat(demo.scheduledAt().getDayOfWeek()).isNotEqualTo(DayOfWeek.SUNDAY);
+            assertThat(demo.scheduledAt().toLocalTime()).isBetween(LocalTime.of(8, 0), LocalTime.of(15, 0));
+        });
+    }
+
+    @Test
+    void anOpenBooking_isForActiveRecords_andNeverTwiceForOneCarAtOneTime() {
+        List<Demo> open = openBookings(demos());
+
+        assertThat(open).allSatisfy(demo -> {
+            assertThat(demo.workOrder().getVehicle().isActive()).isTrue();
+            assertThat(demo.workOrder().getCustomer().isActive()).isTrue();
+            assertThat(demo.workOrder().getMechanic() == null || demo.workOrder().getMechanic().isActive()).isTrue();
+            assertThat(demo.workOrder().getCustomer()).isSameAs(demo.workOrder().getVehicle().getOwner());
+        });
+        assertThat(open).extracting(demo -> demo.plate() + demo.scheduledAt()).doesNotHaveDuplicates();
+        // Other checks book, deactivate or move these, so nothing may stand in the way.
+        assertThat(open).extracting(Demo::plate).doesNotContain("SK 1234 AB");
+        assertThat(open).noneMatch(demo -> demo.workOrder().getCustomer().getLastName().equals("Димовски"));
+    }
+
+    @Test
+    void theBookings_haveTheSpecialCasesTheReviewLooksFor() {
+        List<Demo> demos = demos();
+        List<Demo> open = openBookings(demos);
+        LocalDateTime now = LocalDateTime.ofInstant(NOW, SHOP_ZONE);
+
+        // Marko has several, one of them from yesterday and still not marked, and one far ahead.
+        assertThat(open).filteredOn(demo -> isAssignedTo(demo, "marko")).hasSizeGreaterThanOrEqualTo(6)
+                .anyMatch(demo -> demo.scheduledAt().isBefore(now.toLocalDate().atStartOfDay()))
+                .anyMatch(demo -> demo.scheduledAt().isAfter(now.plusWeeks(2)));
+        assertThat(open).anyMatch(demo -> demo.workOrder().getMechanic() == null);
+        // Two different cars at the same time, and one car booked twice.
+        assertThat(open.stream().map(Demo::scheduledAt).distinct().count()).isLessThan(open.size());
+        assertThat(open.stream().map(Demo::plate).distinct().count()).isLessThan(open.size());
+        // Арбен Шабани has one car in the shop and two bookings.
+        assertThat(inShop(demos)).filteredOn(demo -> isFor(demo, "Шабани")).hasSize(1);
+        assertThat(open).filteredOn(demo -> isFor(demo, "Шабани")).hasSize(2);
+        // One car came a day before it was booked for.
+        assertThat(demos).filteredOn(demo -> demo.scheduledAt() != null && demo.arrival() != null
+                        && LocalDate.ofInstant(demo.arrival(), SHOP_ZONE).isBefore(demo.scheduledAt().toLocalDate()))
+                .extracting(Demo::plate).containsExactly("TE 3380 AC");
+        // Cancelled and no-show bookings from past weeks.
+        LocalDate monday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        assertThat(demos).filteredOn(demo -> demo.arrival() == null && demo.scheduledAt().isBefore(monday.atStartOfDay()))
+                .extracting(Demo::status).contains(CANCELLED, NO_SHOW).hasSizeGreaterThanOrEqualTo(5);
     }
 
     @Test
@@ -109,7 +204,7 @@ class DemoWorkOrdersTest {
         assertThat(demos).filteredOn(demo -> demo.status() == IN_PROGRESS).hasSize(6);
         assertThat(demos).filteredOn(demo -> demo.status() == WAITING_FOR_PARTS).hasSize(4);
         assertThat(demos).filteredOn(demo -> demo.status() == COMPLETED).hasSize(53);
-        assertThat(demos).filteredOn(demo -> demo.status() == CANCELLED).hasSize(3);
+        assertThat(demos).filteredOn(demo -> demo.status() == CANCELLED && demo.arrival() != null).hasSize(3);
         assertThat(inShop(demos)).filteredOn(demo -> demo.workOrder().getMechanic() != null)
                 .extracting(demo -> demo.workOrder().getMechanic().getUsername())
                 .containsOnly("marko", "stefan", "dejan", "admin")
@@ -172,7 +267,7 @@ class DemoWorkOrdersTest {
         List<Demo> demos = demos();
         Instant yearAgo = NOW.atZone(SHOP_ZONE).minusYears(1).toInstant();
 
-        assertThat(demos).allMatch(demo -> demo.arrival().isAfter(yearAgo));
+        assertThat(demos).allMatch(demo -> demo.log().getFirst().getChangedAt().isAfter(yearAgo));
         assertThat(demos).filteredOn(demo -> demo.status() == COMPLETED)
                 .extracting(demo -> demo.workOrder().getMechanic().getUsername())
                 .contains("marko", "stefan", "dejan", "goran", "admin");
@@ -192,6 +287,19 @@ class DemoWorkOrdersTest {
 
     private static List<Demo> inShop(List<Demo> demos) {
         return demos.stream().filter(demo -> IN_SHOP.contains(demo.status())).toList();
+    }
+
+    private static List<Demo> openBookings(List<Demo> demos) {
+        return demos.stream().filter(demo -> demo.status() == BOOKED).toList();
+    }
+
+    private static boolean isAssignedTo(Demo demo, String username) {
+        User mechanic = demo.workOrder().getMechanic();
+        return mechanic != null && mechanic.getUsername().equals(username);
+    }
+
+    private static boolean isFor(Demo demo, String lastName) {
+        return demo.workOrder().getCustomer().getLastName().equals(lastName);
     }
 
     /** The demo work orders as they would be saved if the backend started at this moment. */

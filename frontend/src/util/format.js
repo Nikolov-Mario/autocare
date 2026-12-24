@@ -1,6 +1,6 @@
 // Dates as dd.MM.yyyy and times as 24-hour HH:mm, always in the shop's time zone.
 
-const TIME_ZONE = 'Europe/Skopje'
+import { TIME_ZONE } from '@/util/dates'
 
 // en-GB gives two-digit parts and a 0–23 hour; the parts are put together below, so its own order doesn't matter.
 const skopjeFormat = new Intl.DateTimeFormat('en-GB', {
@@ -63,6 +63,11 @@ export function formatDate(value) {
 export function formatTime(value) {
   const parts = toParts(value)
   return parts?.hour ? `${parts.hour}:${parts.minute}` : ''
+}
+
+/** "11.12.2026 во 08:30", as the server's messages name a booking */
+export function formatBookingTime(value) {
+  return `${formatDate(value)} во ${formatTime(value)}`
 }
 
 /** "11.12.2026 08:30", or only the date when there is no time */

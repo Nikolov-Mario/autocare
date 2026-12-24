@@ -3,11 +3,12 @@ import { Button } from '@/components/ui/button'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import KanbanBoard from '@/components/WorkOrders/KanbanBoard/KanbanBoard'
 import MoveRefusal from '@/components/WorkOrders/MoveRefusal/MoveRefusal'
+import { MY_BOARD_STATUSES } from '@/constants/workOrderStatuses'
 import workOrderRepository from '@/repository/workOrderRepository'
 import { formatPhone, fullName } from '@/util/format'
 import { useBoard } from '@/util/useBoard'
 
-/** A mechanic's start page: the board with their own work orders only, and the customer on each card. */
+/** A mechanic's start page: the board with their own bookings and work orders only, and the customer on each card. */
 export default function MyWorkBoard() {
   const board = useBoard(workOrderRepository.findMine)
 
@@ -33,6 +34,7 @@ export default function MyWorkBoard() {
 
       {board.loaded ? (
         <KanbanBoard
+          statuses={MY_BOARD_STATUSES}
           cards={board.cards}
           movingId={board.movingId}
           loading={board.loading}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Ban, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Ban, LogIn, RotateCcw, TriangleAlert, UserX } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { ROLES } from '@/auth/roles'
 import { Button } from '@/components/ui/button'
@@ -15,36 +15,48 @@ import LeaveDialog from '@/components/Common/LeaveDialog/LeaveDialog'
 import OptionalMark from '@/components/Common/OptionalMark/OptionalMark'
 import StickyMessage from '@/components/Common/StickyMessage/StickyMessage'
 import { PAGES } from '@/components/Layout/menu'
+import BookingForm from '@/components/WorkOrders/BookingForm/BookingForm'
 import MechanicSelect from '@/components/WorkOrders/MechanicSelect/MechanicSelect'
 import PartsEditor from '@/components/WorkOrders/PartsEditor/PartsEditor'
 import Plate from '@/components/WorkOrders/Plate/Plate'
 import StatusBadge from '@/components/WorkOrders/StatusBadge/StatusBadge'
 import StatusLog from '@/components/WorkOrders/StatusLog/StatusLog'
-import {
-  formatQuantity,
-  isChanged,
-  readForm,
-  readMileage,
-  toForm,
-  toLineErrors,
-} from '@/components/WorkOrders/WorkOrderPage/workOrderForm'
+import * as bookingForm from '@/components/WorkOrders/WorkOrderPage/bookingForm'
+import * as shopForm from '@/components/WorkOrders/WorkOrderPage/workOrderForm'
 import { FUEL_TYPE_LABELS, WORK_ORDER_STATUS_LABELS } from '@/constants/labels'
 import { STATUS_MOVES, UNFINISHED_STATUSES } from '@/constants/workOrderStatuses'
 import workOrderRepository from '@/repository/workOrderRepository'
-import { formatDateTime, formatMileage, formatPhone, fullName, vehicleName } from '@/util/format'
+import { shopNow } from '@/util/dates'
+import {
+  formatBookingTime,
+  formatDateTime,
+  formatMileage,
+  formatPhone,
+  fullName,
+  vehicleName,
+} from '@/util/format'
 import { toFormErrors } from '@/util/forms'
 import { vehiclePanelPath } from '@/util/useRecordPanel'
 import { useUnsavedChanges } from '@/util/useUnsavedChanges'
 
 // The work order has changed since the page was loaded, so the message comes with a button that loads it again.
-const OUTDATED = ['WORK_ORDER_EDITED', 'WORK_ORDER_STATUS_CHANGED', 'WORK_ORDER_READ_ONLY', 'PART_LINE_NOT_FOUND']
+const OUTDATED = [
+  'WORK_ORDER_EDITED',
+  'WORK_ORDER_STATUS_CHANGED',
+  'WORK_ORDER_READ_ONLY',
+  'BOOKING_READ_ONLY',
+  'PART_LINE_NOT_FOUND',
+]
 
 // The user can't open the work order (any more), so there's nothing left to show.
 const CLOSED = [403, 404]
 
+// After these, a booking never becomes a job.
+const FINAL_BOOKING_MOVES = ['CANCELLED', 'NO_SHOW']
+
 const FIX_FIELDS = 'Поправете ги означените полиња.'
 
-/** One work order: the car, the customer, what has been done, and what can be done next. */
+/** One work order, a booking or a job in the shop: the car, the customer, what has been done, and what's next. */
 export default function WorkOrderPage() {
   const { id } = useParams()
   return (
@@ -55,15 +67,17 @@ export default function WorkOrderPage() {
   )
 }
 
-/** Back to the board the user came from, as it was; from a copied link, to the board itself. */
+/** Back to the calendar or the board the user came from, as it was; from a copied link, to the board itself. */
 function BackLink() {
   const { user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const board = user.role === ROLES.ADMIN ? PAGES.workOrders : PAGES.myWork
+  const openedFrom = Object.values(PAGES).find((page) => page.path === location.state?.from)
+  const page = openedFrom ?? board
 
   const handleClick = (event) => {
-    if (location.state?.fromBoard) {
+    if (openedFrom || location.state?.fromBoard) {
       event.preventDefault()
       navigate(-1)
     }
@@ -71,12 +85,12 @@ function BackLink() {
 
   return (
     <Link
-      to={board.path}
+      to={page.path}
       onClick={handleClick}
       className="-my-1 flex items-center gap-1.5 justify-self-start rounded-sm py-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
-      {board.label}
+      {page.label}
     </Link>
   )
 }
@@ -87,7 +101,8 @@ function WorkOrder({ id }) {
   const container = useRef(null)
 
   const [workOrder, setWorkOrder] = useState(null)
-  // The form as it was loaded, with the number the server gave it. Changing the mechanic doesn't touch either.
+  // The form as it was loaded, a booking's or a job's, with the number the server gave it. Changing the mechanic
+  // doesn't touch any of them.
   const [loaded, setLoaded] = useState(null)
   const [form, setForm] = useState(null)
   const [closed, setClosed] = useState('')
@@ -97,14 +112,16 @@ function WorkOrder({ id }) {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(null)
 
+  const booked = workOrder?.status === 'BOOKED'
   const editable = workOrder !== null && UNFINISHED_STATUSES.includes(workOrder.status)
-  const changed = form !== null && isChanged(form, loaded.form)
+  const changed = form !== null && loaded.kind.isChanged(form, loaded.form)
   const blocker = useUnsavedChanges(changed)
 
   const show = (data) => {
-    const loadedForm = toForm(data)
+    const kind = data.status === 'BOOKED' ? bookingForm : shopForm
+    const loadedForm = kind.toForm(data)
     setWorkOrder(data)
-    setLoaded({ form: loadedForm, editVersion: data.editVersion })
+    setLoaded({ kind, form: loadedForm, editVersion: data.editVersion })
     setForm(loadedForm)
     setFieldErrors({})
   }
@@ -153,40 +170,63 @@ function WorkOrder({ id }) {
   }
 
   const { vehicle, customer } = workOrder
+  const assignable = isAdmin && (booked || editable)
+  // A booking that was cancelled or never came has no work to show.
+  const wasInShop = editable || workOrder.statusLog.some((line) => line.toStatus === 'OPEN')
+  const dropOffPassed = workOrder.scheduledAt !== null && workOrder.scheduledAt.slice(0, 16) <= shopNow()
 
-  const setField = (field, value, errorField = field) => {
+  /** `errorField` is where the server's message is, when it isn't under the field's own name. */
+  const setField = (field, value, errorField) => {
     // The answer to a save replaces the form, so anything typed until it comes would be lost.
     if (busy) return
     setForm((current) => ({ ...current, [field]: value }))
-    if (fieldErrors[errorField]) {
-      setFieldErrors((current) => ({ ...current, [errorField]: undefined }))
+    for (const name of [field, errorField]) {
+      if (fieldErrors[name]) {
+        setFieldErrors((current) => ({ ...current, [name]: undefined }))
+      }
     }
   }
 
   /** Shows why something was refused: under its fields, or above the page. Answers with the message. */
   const showError = (apiError) => {
     const { fieldErrors: refused, error } = toFormErrors(apiError)
-    setFieldErrors(toLineErrors(refused, form))
-    setMessage(error ? { kind: 'error', text: error, outdated: OUTDATED.includes(apiError.code) } : null)
+    setFieldErrors(booked ? refused : shopForm.toLineErrors(refused, form))
+    setMessage(
+      error
+        ? {
+            kind: 'error',
+            text: error,
+            outdated: OUTDATED.includes(apiError.code),
+            // The job that stands in the way of an arrival.
+            jobId: apiError.code === 'VEHICLE_ALREADY_IN_SHOP' ? apiError.details.workOrderId : null,
+          }
+        : null,
+    )
   }
 
-  /** Saves the form. Throws, like a refused request, when a field can't be read. */
+  /** Saves the form and answers with the saved work order. Throws, like a refused request, when a field can't be read. */
   const saveForm = async () => {
-    const { values, errors } = readForm(form)
+    const { values, errors } = loaded.kind.readForm(form)
     if (Object.keys(errors).length > 0) {
       throw { message: FIX_FIELDS, fieldErrors: errors }
     }
-    show((await workOrderRepository.edit(id, { ...values, editVersion: loaded.editVersion })).data)
+    const { data } = booked
+      ? await workOrderRepository.editBooking(id, values)
+      : await workOrderRepository.edit(id, { ...values, editVersion: loaded.editVersion })
+    show(data)
+    return data
   }
 
   /** What's typed is saved first; if that's refused, the work order isn't moved. */
   const moveTo = async (status) => {
-    if (changed) {
-      await saveForm()
-    }
+    const saved = changed ? await saveForm() : workOrder
     const { data } = await workOrderRepository.changeStatus(id, workOrder.status, status)
-    setWorkOrder((current) => ({ ...current, status: data.status, completedAt: data.completedAt }))
-    setMessage({ kind: 'success', text: `Налогот е сега „${WORK_ORDER_STATUS_LABELS[data.status]}“.` })
+    // A booking that has arrived gets the form of a job.
+    show({ ...saved, status: data.status, completedAt: data.completedAt })
+    setMessage({
+      kind: 'success',
+      text: `${FINAL_BOOKING_MOVES.includes(status) && booked ? 'Терминот' : 'Налогот'} е сега „${WORK_ORDER_STATUS_LABELS[data.status]}“.`,
+    })
     // The status log has a new line.
     await load()
   }
@@ -221,22 +261,19 @@ function WorkOrder({ id }) {
       } else {
         show(data)
       }
-      setMessage({ kind: 'success', text: mechanic ? `Налогот е доделен: ${mechanic.name}.` : 'Налогот е недоделен.' })
+      const what = booked ? 'Терминот' : 'Налогот'
+      setMessage({ kind: 'success', text: mechanic ? `${what} е доделен: ${mechanic.name}.` : `${what} е недоделен.` })
     })
 
-  const askCancel = () => {
+  /** Asks before a move that can't be undone. `texts` are the dialog's. */
+  const askMove = (status, texts) => {
     setMessage(null)
     setConfirming({
-      title: `Да се откаже налогот за ${vehicle.plate}?`,
-      description:
-        'Возилото си оди без поправка. Откажан налог не влегува во сервисната историја и не може повторно да се отвори.',
-      confirmLabel: 'Откажи налог',
-      savingLabel: 'Се откажува…',
       cancelLabel: 'Назад',
-      destructive: true,
+      ...texts,
       run: async () => {
         try {
-          await moveTo('CANCELLED')
+          await moveTo(status)
         } catch (apiError) {
           // The dialog shows the message too, but the fields and the button that loads again are on the page.
           showError(apiError)
@@ -245,6 +282,44 @@ function WorkOrder({ id }) {
       },
     })
   }
+
+  const askCancel = () =>
+    askMove(
+      'CANCELLED',
+      booked
+        ? {
+            title: `Да се откаже терминот за ${vehicle.plate}?`,
+            description: 'Откажан термин не може да се врати. За друг ден закажете нов термин.',
+            confirmLabel: 'Откажи термин',
+            savingLabel: 'Се откажува…',
+            destructive: true,
+          }
+        : {
+            title: `Да се откаже налогот за ${vehicle.plate}?`,
+            description:
+              'Возилото си оди без поправка. Откажан налог не влегува во сервисната историја и не може повторно да се отвори.',
+            confirmLabel: 'Откажи налог',
+            savingLabel: 'Се откажува…',
+            destructive: true,
+          },
+    )
+
+  const askNoShow = () =>
+    askMove('NO_SHOW', {
+      title: `Возилото ${vehicle.plate} не се појави?`,
+      description: 'Ова не може да се врати. Ако возилото дојде подоцна, отворете нов налог или закажете нов термин.',
+      confirmLabel: 'Не се појави',
+      savingLabel: 'Се зачувува…',
+      destructive: true,
+    })
+
+  const askArrived = () =>
+    askMove('OPEN', {
+      title: `Возилото ${vehicle.plate} пристигна?`,
+      description: 'Терминот станува налог во „Отворен“ и не може да се врати во „Закажан“.',
+      confirmLabel: 'Пристигна',
+      savingLabel: 'Се зачувува…',
+    })
 
   const loadAgain = async () => {
     setMessage(null)
@@ -258,8 +333,7 @@ function WorkOrder({ id }) {
     }
     setConfirming({
       title: 'Да се вчита повторно?',
-      description:
-        'Ќе се прикаже налогот како што е сега зачуван, а внесеното на оваа страница ќе се изгуби. Ако ви треба, прво копирајте го.',
+      description: `Ќе се прикаже ${booked ? 'терминот' : 'налогот'} како што е сега зачуван, а внесеното на оваа страница ќе се изгуби. Ако ви треба, прво копирајте го.`,
       confirmLabel: 'Вчитај повторно',
       savingLabel: 'Се вчитува…',
       cancelLabel: 'Назад',
@@ -279,10 +353,22 @@ function WorkOrder({ id }) {
           <p className="wrap-anywhere text-muted-foreground">{vehicleName(vehicle)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {isAdmin && editable && (
+          {isAdmin && (booked || editable) && (
             <Button variant="destructive" disabled={busy} onClick={askCancel}>
               <Ban aria-hidden="true" />
-              Откажи налог
+              {booked ? 'Откажи термин' : 'Откажи налог'}
+            </Button>
+          )}
+          {isAdmin && booked && dropOffPassed && (
+            <Button variant="outline" disabled={busy} onClick={askNoShow}>
+              <UserX aria-hidden="true" />
+              Не се појави
+            </Button>
+          )}
+          {isAdmin && booked && (
+            <Button disabled={busy} onClick={askArrived}>
+              <LogIn aria-hidden="true" />
+              Пристигна
             </Button>
           )}
           {isAdmin && workOrder.status === 'COMPLETED' && (
@@ -313,6 +399,14 @@ function WorkOrder({ id }) {
                 Вчитај повторно
               </Button>
             )}
+            {message.jobId && (
+              <>
+                {' '}
+                <Link to={`/work-orders/${message.jobId}`} className="font-medium text-primary">
+                  Отвори го налогот
+                </Link>
+              </>
+            )}
           </>
         )}
       </StickyMessage>
@@ -326,7 +420,11 @@ function WorkOrder({ id }) {
             <DetailList
               className="sm:grid-cols-[6.5rem_minmax(0,1fr)]"
               items={[
-                { label: 'Причина', value: workOrder.reason },
+                // A booking's time and reason are in its own card.
+                ...(wasInShop && workOrder.scheduledAt
+                  ? [{ label: 'Закажан за', value: formatBookingTime(workOrder.scheduledAt) }]
+                  : []),
+                ...(wasInShop ? [{ label: 'Причина', value: workOrder.reason }] : []),
                 { label: 'Клиент', value: fullName(customer) },
                 {
                   label: 'Телефон',
@@ -341,10 +439,10 @@ function WorkOrder({ id }) {
                 ...(workOrder.completedAt
                   ? [{ label: 'Завршен на', value: formatDateTime(workOrder.completedAt) }]
                   : []),
-                ...(isAdmin && editable ? [] : [{ label: 'Механичар', value: workOrder.mechanic?.name ?? 'Недоделен' }]),
+                ...(assignable ? [] : [{ label: 'Механичар', value: workOrder.mechanic?.name ?? 'Недоделен' }]),
               ]}
             />
-            {isAdmin && editable && (
+            {assignable && (
               <FormField id="work-order-mechanic" label="Механичар" error={fieldErrors.mechanicId}>
                 {(fieldProps) => (
                   <MechanicSelect
@@ -366,10 +464,35 @@ function WorkOrder({ id }) {
 
         <Card className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <CardHeader>
-            <CardTitle>Работа на возилото</CardTitle>
+            <CardTitle>{wasInShop ? 'Работа на возилото' : 'Термин'}</CardTitle>
           </CardHeader>
           <CardContent>
-            {editable ? (
+            {!wasInShop && isAdmin && booked && (
+              <>
+                <BookingForm
+                  form={form}
+                  errors={fieldErrors}
+                  changed={changed}
+                  busy={busy}
+                  onChange={setField}
+                  onSubmit={handleSave}
+                />
+                {!dropOffPassed && (
+                  <p className="mt-6 border-t pt-4 text-sm text-muted-foreground">
+                    „Не се појави“ може да се означи од {formatBookingTime(workOrder.scheduledAt)}.
+                  </p>
+                )}
+              </>
+            )}
+            {!wasInShop && !(isAdmin && booked) && (
+              <DetailList
+                items={[
+                  { label: 'Закажан за', value: formatBookingTime(workOrder.scheduledAt) },
+                  { label: 'Причина', value: workOrder.reason },
+                ]}
+              />
+            )}
+            {wasInShop && editable && (
               <form onSubmit={handleSave} noValidate className="grid gap-6">
                 <FormField
                   id="work-order-work-done"
@@ -416,7 +539,8 @@ function WorkOrder({ id }) {
                   {changed && <p className="text-sm text-muted-foreground">Имате незачувани промени.</p>}
                 </div>
               </form>
-            ) : (
+            )}
+            {wasInShop && !editable && (
               <DetailList
                 items={[
                   { label: 'Извршена работа', value: workOrder.workDone },
@@ -450,7 +574,7 @@ function WorkOrder({ id }) {
 
 /** Warns about a mileage below the last recorded one, which is usually a typing mistake, but can be saved. */
 function MileageField({ value, lastRecorded, error, onChange }) {
-  const mileage = readMileage(value)
+  const mileage = shopForm.readMileage(value)
   const lower = lastRecorded !== null && typeof mileage === 'number' && mileage < lastRecorded
 
   return (
@@ -489,7 +613,7 @@ function PartList({ parts }) {
       {parts.map((part) => (
         <li key={part.id} className="flex justify-between gap-4">
           <span className="wrap-anywhere">{part.name}</span>
-          <span className="tabular-nums">{formatQuantity(part.quantity)}</span>
+          <span className="tabular-nums">{shopForm.formatQuantity(part.quantity)}</span>
         </li>
       ))}
     </ul>

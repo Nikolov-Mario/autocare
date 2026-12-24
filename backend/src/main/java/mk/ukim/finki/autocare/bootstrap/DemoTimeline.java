@@ -5,11 +5,13 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 
 /**
- * Turns the demo work orders' "2 days ago at 09:10" into moments, counted back from when the backend starts, so the
- * boards always have cars that came in today and jobs completed today.
+ * Turns the demo work orders' "2 days ago at 09:10" into moments, counted from when the backend starts, so the boards
+ * always have cars that came in today and jobs completed today, and the calendar has bookings this week and next.
  * <p>
  * Days are the shop's working days: Sundays are skipped. The order of two moments never depends on the day or the
  * hour the backend starts at. If it starts early in the morning, everything that happened "today" is moved earlier
@@ -44,15 +46,25 @@ final class DemoTimeline {
         return moment.isBefore(this.startOfToday) ? this.startOfToday : moment;
     }
 
+    /** The time a car is booked for. The day can also be ahead: -1 is the next working day. */
+    LocalDateTime bookedFor(int workingDaysAgo, LocalTime time) {
+        return workingDay(workingDaysAgo).atTime(time);
+    }
+
+    /** A moment as the shop's clock shows it, in whole minutes. */
+    LocalDateTime onTheClock(Instant moment) {
+        return LocalDateTime.ofInstant(moment, this.clock.getZone()).truncatedTo(ChronoUnit.MINUTES);
+    }
+
     private Instant at(LocalDate day, LocalTime time) {
         return day.atTime(time).atZone(this.clock.getZone()).toInstant();
     }
 
     private LocalDate workingDay(int daysAgo) {
         LocalDate day = this.today;
-        int left = daysAgo;
+        int left = Math.abs(daysAgo);
         while (left > 0) {
-            day = day.minusDays(1);
+            day = day.plusDays(daysAgo > 0 ? -1 : 1);
             if (day.getDayOfWeek() != DayOfWeek.SUNDAY) {
                 left--;
             }

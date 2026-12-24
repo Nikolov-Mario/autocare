@@ -55,7 +55,7 @@ function ChangeOwnerForm({ vehicle, onCancel, onSaved }) {
         <DialogTitle className="text-lg">Промени сопственик</DialogTitle>
         <DialogDescription>
           {vehicle.plate} сега се води на {fullName(vehicle.owner)}. Новиот сопственик мора да биде активен клиент.
-          Додека возилото е во сервисот, сопственикот не може да се смени.
+          Додека возилото е во сервисот или има закажан термин, сопственикот не може да се смени.
         </DialogDescription>
       </DialogHeader>
 

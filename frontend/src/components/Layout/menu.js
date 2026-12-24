@@ -19,7 +19,7 @@ const ADMIN = [ROLES.ADMIN]
 // and, for a page not built yet, the phase that builds it (shown on its placeholder until then).
 export const PAGES = {
   dashboard: { path: '/dashboard', label: 'Контролна табла', icon: LayoutDashboard, roles: ADMIN, phase: 'R-6' },
-  appointments: { path: '/appointments', label: 'Термини', icon: CalendarDays, roles: ADMIN, phase: 'R-5' },
+  appointments: { path: '/appointments', label: 'Термини', icon: CalendarDays, roles: ADMIN },
   workOrders: { path: '/work-orders', label: 'Сервисни налози', icon: ClipboardList, roles: ADMIN },
   customers: { path: '/customers', label: 'Клиенти', icon: Users, roles: ADMIN },
   vehicles: { path: '/vehicles', label: 'Возила', icon: Car, roles: BOTH },

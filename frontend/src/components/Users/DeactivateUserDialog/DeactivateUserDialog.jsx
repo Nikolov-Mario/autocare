@@ -46,8 +46,8 @@ export default function DeactivateUserDialog({ user, onOpenChange, onDone }) {
           <AlertDialogTitle>Да се деактивира {user?.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             Корисникот нема да може да се најави, а ако е најавен, ќе биде одјавен веднаш. Налозите на кои работи
-            ќе станат недоделени, а завршените го задржуваат името. Сметката останува и може повторно да се
-            активира.
+            и термините што му се доделени ќе станат недоделени, а завршените налози го задржуваат името. Сметката
+            останува и може повторно да се активира.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <FormMessage>{error}</FormMessage>
