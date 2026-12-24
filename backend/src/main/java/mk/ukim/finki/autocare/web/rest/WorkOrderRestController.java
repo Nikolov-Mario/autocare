@@ -3,6 +3,7 @@ package mk.ukim.finki.autocare.web.rest;
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.dto.BookingDto;
+import mk.ukim.finki.autocare.model.dto.BookingResponse;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewBookingDto;
@@ -15,6 +16,7 @@ import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
 import mk.ukim.finki.autocare.model.dto.WorkOrderStatusResponse;
 import mk.ukim.finki.autocare.service.WorkOrderService;
 import mk.ukim.finki.autocare.service.WorkOrderStatusService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -75,6 +78,17 @@ public class WorkOrderRestController {
     @PreAuthorize("hasRole('ADMIN')")
     public WorkOrderCreatedResponse add(@AuthenticationPrincipal User user, @Valid @RequestBody NewWalkInDto dto) {
         return this.workOrderService.addWalkIn(user.getId(), dto);
+    }
+
+    /**
+     * {@code GET /api/work-orders/bookings?week=2026-12-24}: the week calendar, everything booked for the week of that
+     * day, Monday to Sunday, whatever its status is now. Admin only. The earliest is first, all of them at once.
+     */
+    @GetMapping("/bookings")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<BookingResponse> findBookings(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week) {
+        return this.workOrderService.findBookings(week);
     }
 
     /**

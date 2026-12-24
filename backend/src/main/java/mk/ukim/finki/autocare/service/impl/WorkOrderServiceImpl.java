@@ -6,6 +6,7 @@ import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.dto.BookingDto;
+import mk.ukim.finki.autocare.model.dto.BookingResponse;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewBookingDto;
@@ -45,10 +46,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +100,14 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     @Transactional(readOnly = true)
     public List<MyWorkOrderCardResponse> findMine(Long userId) {
         return onBoard(userId, false, null).stream().map(MyWorkOrderCardResponse::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> findBookings(LocalDate week) {
+        LocalDate monday = week.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return this.workOrderRepository.findBookedFor(monday.atStartOfDay(), monday.plusWeeks(1).atStartOfDay())
+                .stream().map(BookingResponse::from).toList();
     }
 
     @Override

@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.service;
 
 import mk.ukim.finki.autocare.model.dto.BookingDto;
+import mk.ukim.finki.autocare.model.dto.BookingResponse;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.NewBookingDto;
@@ -10,6 +11,7 @@ import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /** The shop's work orders. Their status is changed only through {@link WorkOrderStatusService}. */
@@ -33,6 +35,14 @@ public interface WorkOrderService {
      * @param userId the logged-in user
      */
     List<MyWorkOrderCardResponse> findMine(Long userId);
+
+    /**
+     * The admin's week calendar: everything booked for a time in one week, Monday to Sunday, whatever has become of it
+     * since. A car that has arrived is still at its booked time. The earliest is first.
+     *
+     * @param week any day of the week
+     */
+    List<BookingResponse> findBookings(LocalDate week);
 
     /**
      * Opens a work order for a car that came in without a booking. It starts as open, for the vehicle's current

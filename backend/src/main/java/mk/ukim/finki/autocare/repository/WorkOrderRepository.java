@@ -140,6 +140,18 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     List<WorkOrder> findOnBoard(Collection<WorkOrderStatus> inShop, Instant startOfToday, Long mechanicId,
                                 boolean unassigned, String platePattern);
 
+    /**
+     * The work orders that were booked for a time from {@code from} until just before {@code until}, whatever their
+     * status is now, each with its vehicle, customer and mechanic. The earliest is first, and of two at the same time
+     * the one that was booked first. A walk-in has no booking time, so it's never one of them.
+     */
+    @EntityGraph(attributePaths = {"vehicle.make", "customer", "mechanic"})
+    @Query("""
+            select w from WorkOrder w
+            where w.scheduledAt >= :from and w.scheduledAt < :until
+            order by w.scheduledAt, w.id""")
+    List<WorkOrder> findBookedFor(LocalDateTime from, LocalDateTime until);
+
     /** One row of {@link #countByVehicleIds} or {@link #countByCustomerIds}. */
     interface WorkOrderCount {
 
