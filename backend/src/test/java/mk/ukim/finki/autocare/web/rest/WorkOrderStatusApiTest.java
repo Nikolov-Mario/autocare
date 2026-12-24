@@ -44,9 +44,15 @@ class WorkOrderStatusApiTest extends WorkOrderApiTestSupport {
         this.mechanic = this.userRepository.findByUsername("ws.mechanic").orElseThrow();
     }
 
-    /** The in-shop table of the business spec; the last column says whether the assigned mechanic may make the move. */
+    /**
+     * The booked and the in-shop table of the business spec; the last column says whether the assigned mechanic may
+     * make the move. The bookings here were for an hour ago, so they can be no-shows.
+     */
     @ParameterizedTest
     @CsvSource({
+            "BOOKED, OPEN, false",
+            "BOOKED, CANCELLED, false",
+            "BOOKED, NO_SHOW, false",
             "OPEN, IN_PROGRESS, true",
             "IN_PROGRESS, WAITING_FOR_PARTS, true",
             "WAITING_FOR_PARTS, IN_PROGRESS, true",

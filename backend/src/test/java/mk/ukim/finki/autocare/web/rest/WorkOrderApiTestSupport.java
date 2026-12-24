@@ -1,6 +1,7 @@
 package mk.ukim.finki.autocare.web.rest;
 
 import mk.ukim.finki.autocare.model.BaseEntity;
+import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
@@ -9,6 +10,7 @@ import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.repository.PartLineRepository;
 import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import mk.ukim.finki.autocare.repository.WorkOrderStatusChangeRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -47,6 +50,14 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
     @Autowired
     PartLineRepository partLineRepository;
 
+    /** The day the test started on in the shop, so a test that runs over midnight goes on meaning the same days. */
+    private LocalDate today;
+
+    @BeforeEach
+    void rememberToday() {
+        this.today = LocalDate.now(this.clock);
+    }
+
     /** An unassigned work order for the car's owner; the car came in an hour ago. */
     WorkOrder workOrder(Vehicle vehicle, WorkOrderStatus status) {
         return workOrder(vehicle, status, null);
@@ -58,7 +69,7 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
 
     /**
      * A work order in this status, with every step on the way there in its log: the car came in at {@code arrivedAt},
-     * and each later step is one minute after the one before.
+     * and each later step is one minute after the one before. An open booking and a no-show were for that time instead.
      */
     WorkOrder workOrder(Vehicle vehicle, WorkOrderStatus status, User mechanic, Instant arrivedAt) {
         List<WorkOrderStatus> path = switch (status) {
@@ -73,12 +84,34 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
         };
         WorkOrder workOrder = new WorkOrder(vehicle, vehicle.getOwner(), path.getFirst(), REASON);
         workOrder.setMechanic(mechanic);
+        if (path.getFirst() == WorkOrderStatus.BOOKED) {
+            workOrder.setScheduledAt(LocalDateTime.ofInstant(arrivedAt, this.clock.getZone())
+                    .truncatedTo(ChronoUnit.MINUTES));
+        }
         workOrder = this.workOrderRepository.save(workOrder);
         logLine(workOrder, null, path.getFirst(), arrivedAt);
         for (int step = 1; step < path.size(); step++) {
             workOrder = moved(workOrder, path.get(step), arrivedAt.plus(step, ChronoUnit.MINUTES));
         }
         return workOrder;
+    }
+
+    /** An open, unassigned booking for the car's owner, made a month ago. Its time can have passed already. */
+    WorkOrder booking(Vehicle vehicle, LocalDateTime scheduledAt) {
+        return booking(vehicle, scheduledAt, null, REASON);
+    }
+
+    WorkOrder booking(Vehicle vehicle, LocalDateTime scheduledAt, User mechanic) {
+        return booking(vehicle, scheduledAt, mechanic, REASON);
+    }
+
+    WorkOrder booking(Vehicle vehicle, LocalDateTime scheduledAt, User mechanic, String reason) {
+        WorkOrder booking = new WorkOrder(vehicle, vehicle.getOwner(), WorkOrderStatus.BOOKED, reason);
+        booking.setScheduledAt(scheduledAt);
+        booking.setMechanic(mechanic);
+        booking = this.workOrderRepository.save(booking);
+        logLine(booking, null, WorkOrderStatus.BOOKED, daysAgo(30));
+        return booking;
     }
 
     /** The work order after one more move at this time, with its log line. Completing also fills in "work done". */
@@ -131,6 +164,19 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
         return LocalDate.now(this.clock).atStartOfDay(this.clock.getZone()).toInstant();
     }
 
+    /**
+     * This many days from today in the shop, at this hour; a negative number is in the past. Not for today, because
+     * whether that time has passed depends on when the tests run.
+     */
+    LocalDateTime inDays(int days, int hour) {
+        return this.today.plusDays(days).atTime(hour, 0);
+    }
+
+    /** A booking's time as the messages write it: "28.12.2026 во 09:00". */
+    static String written(LocalDateTime scheduledAt) {
+        return DateTimeFormatter.ofPattern("dd.MM.yyyy 'во' HH:mm").format(scheduledAt);
+    }
+
     /** The moment's day in the shop, as the messages write it: "21.12.2026". */
     String day(Instant moment) {
         return DateTimeFormatter.ofPattern("dd.MM.yyyy").format(moment.atZone(this.clock.getZone()));
@@ -146,6 +192,40 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
             throws Exception {
         return send(session, post("/api/work-orders/" + workOrder.getId() + "/status"),
                 json("fromStatus", from, "status", to));
+    }
+
+    /** A new booking, as the calendar's form sends it; the mechanic can be nobody. */
+    ResultActions book(MockHttpSession session, Vehicle vehicle, LocalDateTime scheduledAt, String reason,
+                       User mechanic) throws Exception {
+        return send(session, post("/api/work-orders/bookings/add"), json("vehicleId", vehicle.getId(),
+                "scheduledAt", scheduledAt, "reason", reason,
+                "mechanicId", mechanic == null ? null : mechanic.getId()));
+    }
+
+    ResultActions editBooking(MockHttpSession session, WorkOrder booking, LocalDateTime scheduledAt, String reason)
+            throws Exception {
+        return send(session, put("/api/work-orders/bookings/edit/" + booking.getId()),
+                json("scheduledAt", scheduledAt, "reason", reason));
+    }
+
+    /** The cards of this person's own board. */
+    ResultActions mine(MockHttpSession session) throws Exception {
+        return this.mockMvc.perform(get("/api/work-orders/mine").session(session));
+    }
+
+    /** The work order that the answer to an "add" names, as it was saved. */
+    WorkOrder saved(ResultActions answer) throws Exception {
+        Number id = read(answer, "$.id");
+        return this.workOrderRepository.findById(id.longValue()).orElseThrow();
+    }
+
+    ResultActions changeOwner(Vehicle vehicle, Customer newOwner) throws Exception {
+        return send(this.admin, post("/api/vehicles/" + vehicle.getId() + "/change-owner"),
+                json("ownerId", newOwner.getId()));
+    }
+
+    static String message(ResultActions result) throws Exception {
+        return read(result, "$.message");
     }
 
     ResultActions open(MockHttpSession session, WorkOrder workOrder) throws Exception {

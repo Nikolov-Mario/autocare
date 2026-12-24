@@ -44,7 +44,9 @@ import org.springframework.http.HttpStatus;
 import java.lang.reflect.RecordComponent;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -413,6 +415,62 @@ class VehicleServiceTest {
     }
 
     @Test
+    void deactivate_ofABookedCar_isRefused_namingTheBooking() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        givenBooked(golf, "2026-12-28T09:00");
+
+        assertThatThrownBy(() -> this.service.deactivate(20L))
+                .isInstanceOfSatisfying(VehicleHasUnfinishedWorkException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("VEHICLE_BOOKED");
+                    assertThat(ex.getField()).isNull();
+                    assertThat(ex.getMessage()).isEqualTo("Возилото SK 1234 AB не може да се деактивира додека има "
+                            + "закажан термин: 28.12.2026 во 09:00 (Зимски гуми). "
+                            + "Прво откажете го терминот или, ако поминал, означете „Не се појави“.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB",
+                            "workOrderId", 100L, "status", WorkOrderStatus.BOOKED, "inShopCount", 0,
+                            "bookingCount", 1));
+                });
+        assertThat(golf.isActive()).isTrue();
+    }
+
+    /** The jobs come first, so the error is the one for a car in the shop, and its details are the newest job's. */
+    @Test
+    void deactivate_ofACarInTheShop_thatIsBookedToo_isRefused_listingTheJobsAndThenTheBookings() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        givenInTheShop(golf);
+        givenBooked(golf, "2026-12-28T09:00", "2027-01-15T10:00");
+
+        assertThatThrownBy(() -> this.service.deactivate(20L))
+                .isInstanceOfSatisfying(VehicleHasUnfinishedWorkException.class, ex -> {
+                    assertThat(ex.getCode()).isEqualTo("VEHICLE_IN_SHOP");
+                    assertThat(ex.getMessage()).endsWith("Прво завршете ги или откажете ги налозите. "
+                            + "Има и закажани термини: 28.12.2026 во 09:00 (Зимски гуми); "
+                            + "15.01.2027 во 10:00 (Зимски гуми). "
+                            + "Прво откажете ги термините или, ако поминале, означете „Не се појави“.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB",
+                            "workOrderId", 2L, "status", WorkOrderStatus.OPEN, "inShopCount", 2, "bookingCount", 2));
+                });
+    }
+
+    @Test
+    void changeOwner_ofABookedCar_isRefused_unlessItIsTheCurrentOwnerAgain() {
+        Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
+        givenBooked(golf, "2026-12-28T09:00");
+        when(this.customerRepository.findById(10L)).thenReturn(Optional.of(this.ana));
+
+        assertThatThrownBy(() -> this.service.changeOwner(20L, new OwnerChangeDto(12L)))
+                .isInstanceOfSatisfying(VehicleHasUnfinishedWorkException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo("VEHICLE_BOOKED"))
+                .hasMessage("Сопственикот на SK 1234 AB не може да се смени додека возилото има закажан термин: "
+                        + "28.12.2026 во 09:00 (Зимски гуми). "
+                        + "Прво откажете го терминот или, ако поминал, означете „Не се појави“.");
+        assertThat(golf.getOwner()).isSameAs(this.ana);
+
+        assertThat(this.service.changeOwner(20L, new OwnerChangeDto(10L)).owner().id()).isEqualTo(10L);
+    }
+
+    @Test
     void theVehiclesForAWorkOrder_withAnySort_areRefused() {
         assertThatThrownBy(() -> this.service.findForWorkOrder("sk", PageRequest.of(0, 20, Sort.by("plate"))))
                 .isInstanceOfSatisfying(SortNotSupportedException.class,
@@ -556,6 +614,19 @@ class VehicleServiceTest {
                         Instant.parse("2026-12-16T08:00:00Z")),
                 new WorkOrderStatusChange(reopened, null, WorkOrderStatus.OPEN, new User(),
                         Instant.parse("2026-11-02T08:00:00Z"))));
+    }
+
+    /** The car has an open booking for tyres at each of these times; the first one has the id 100. */
+    private void givenBooked(Vehicle car, String... earliestFirst) {
+        List<WorkOrder> bookings = new ArrayList<>();
+        for (String time : earliestFirst) {
+            WorkOrder booking = new WorkOrder(car, car.getOwner(), WorkOrderStatus.BOOKED, "Зимски гуми");
+            booking.setId(100L + bookings.size());
+            booking.setScheduledAt(LocalDateTime.parse(time));
+            bookings.add(booking);
+        }
+        when(this.vehicleRepository.findByIdForUpdate(car.getId())).thenReturn(Optional.of(car));
+        when(this.workOrderRepository.findOpenBookingsByVehicle(car)).thenReturn(bookings);
     }
 
     private void stubSearch() {

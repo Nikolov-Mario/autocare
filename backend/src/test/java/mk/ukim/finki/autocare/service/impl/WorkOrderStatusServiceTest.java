@@ -12,8 +12,10 @@ import mk.ukim.finki.autocare.model.enumerations.Role;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.MechanicRequiredException;
+import mk.ukim.finki.autocare.model.exceptions.NoShowTooEarlyException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveAdminOnlyException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveNotAllowedException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleAlreadyInShopException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.WorkDoneRequiredException;
 import mk.ukim.finki.autocare.model.exceptions.WorkOrderNotAssignedToYouException;
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -62,8 +65,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The status rules in the service: every move of a booking and of a car in the shop, and who may make it, what
- * completing and reopening need, moves from an outdated screen, and the status log.
+ * The status rules in the service: every move of a booking and of a car in the shop, and who may make it, what an
+ * arrival, a no-show, completing and reopening need, moves from an outdated screen, and the status log.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -206,6 +209,107 @@ class WorkOrderStatusServiceTest {
                 }
             }
         }
+    }
+
+    /** A car can come a day early, and a customer can call to cancel long before or after the drop-off time. */
+    @ParameterizedTest
+    @ValueSource(ints = {-30, -1, 0, 1, 400})
+    void arrive_andCancelABooking_workAtAnyTime(int daysFromNow) {
+        for (WorkOrderStatus to : List.of(OPEN, CANCELLED)) {
+            booking(LocalDateTime.now(this.clock).plusDays(daysFromNow));
+
+            assertThat(change(this.admin, BOOKED, to).status()).isEqualTo(to);
+        }
+    }
+
+    @Test
+    void arrive_keepsTheReason_theMechanicAndTheBookedTime() {
+        LocalDateTime tomorrow = LocalDateTime.parse("2026-12-22T09:00");
+        WorkOrder booking = booking(tomorrow);
+
+        assertThat(change(this.admin, BOOKED, OPEN).completedAt()).isNull();
+
+        assertThat(booking.getReason()).isEqualTo("Чука напред лево при кочење");
+        assertThat(booking.getMechanic()).isSameAs(this.marko);
+        assertThat(booking.getScheduledAt()).isEqualTo(tomorrow);
+        assertLogged(BOOKED, OPEN, this.admin);
+    }
+
+    /** As with a walk-in, but there is no form here, so the error isn't under a field. */
+    @Test
+    void arrive_whileTheCarIsInTheShop_isRefused_namingTheJobThatIsThere() {
+        WorkOrder booking = workOrder(BOOKED, this.marko);
+        WorkOrder job = new WorkOrder(this.golf, this.customer, WAITING_FOR_PARTS, "Не работи климата");
+        job.setId(2L);
+        when(this.workOrderRepository.findArrivalsByVehicle(this.golf, WorkOrderStatus.IN_SHOP)).thenReturn(List.of(
+                new WorkOrderStatusChange(job, null, OPEN, this.admin, Instant.parse("2026-12-18T23:00:00Z"))));
+
+        assertThatThrownBy(() -> change(this.admin, BOOKED, OPEN))
+                .isInstanceOfSatisfying(VehicleAlreadyInShopException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("VEHICLE_ALREADY_IN_SHOP");
+                    assertThat(ex.getField()).isNull();
+                    assertThat(ex.getMessage()).isEqualTo("Возилото SK 1234 AB е веќе во сервисот: "
+                            + "налог од 19.12.2026, „Чека делови“ (Не работи климата).");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB",
+                            "workOrderId", 2L, "status", WAITING_FOR_PARTS));
+                });
+        assertUnchanged(booking, BOOKED);
+    }
+
+    @Test
+    void arrive_whileTheVehicleOrTheCustomerIsInactive_isRefused_theVehicleFirst() {
+        WorkOrder booking = workOrder(BOOKED, this.marko);
+        this.golf.setActive(false);
+        this.customer.setActive(false);
+
+        assertThatThrownBy(() -> change(this.admin, BOOKED, OPEN))
+                .isInstanceOfSatisfying(VehicleInactiveException.class, ex -> assertThat(ex.getField()).isNull());
+        this.golf.setActive(true);
+        assertThatThrownBy(() -> change(this.admin, BOOKED, OPEN))
+                .isInstanceOfSatisfying(CustomerInactiveException.class, ex -> assertThat(ex.getField()).isNull());
+        assertUnchanged(booking, BOOKED);
+    }
+
+    /** It's 11:00 in the shop. The spec's own example: a booking for Friday can't be a no-show on Wednesday. */
+    @ParameterizedTest
+    @CsvSource({"2026-12-21T11:01, 21.12.2026 во 11:01", "2026-12-23T09:00, 23.12.2026 во 09:00"})
+    void noShow_beforeTheDropOffTime_isRefused_sayingWhenItIs(LocalDateTime scheduledAt, String time) {
+        WorkOrder booking = booking(scheduledAt);
+
+        assertThatThrownBy(() -> change(this.admin, BOOKED, NO_SHOW))
+                .isInstanceOfSatisfying(NoShowTooEarlyException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("NO_SHOW_TOO_EARLY");
+                    assertThat(ex.getField()).isNull();
+                    assertThat(ex.getMessage()).isEqualTo("Терминот е на " + time + ", па „Не се појави“ може да се "
+                            + "означи дури тогаш. Ако клиентот откажал, откажете го терминот.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("workOrderId", ID, "scheduledAt", scheduledAt));
+                });
+        assertUnchanged(booking, BOOKED);
+    }
+
+    @Test
+    void noShow_isAllowed_fromTheExactDropOffMinuteOn() {
+        booking(LocalDateTime.parse("2026-12-21T11:01"));
+        this.clock.advance(Duration.ofSeconds(59));
+        assertThatThrownBy(() -> change(this.admin, BOOKED, NO_SHOW)).isInstanceOf(NoShowTooEarlyException.class);
+
+        this.clock.advance(Duration.ofSeconds(1));
+
+        assertThat(change(this.admin, BOOKED, NO_SHOW).status()).isEqualTo(NO_SHOW);
+    }
+
+    /** In summer the shop is two hours ahead of UTC, so 07:00 UTC is 09:00 there. */
+    @Test
+    void noShow_goesByTheShopsClock_inSummerToo() {
+        this.clock.advance(Duration.between(NOW, Instant.parse("2027-07-01T06:59:59Z")));
+        booking(LocalDateTime.parse("2027-07-01T09:00"));
+        assertThatThrownBy(() -> change(this.admin, BOOKED, NO_SHOW)).isInstanceOf(NoShowTooEarlyException.class);
+
+        this.clock.advance(Duration.ofSeconds(1));
+
+        assertThat(change(this.admin, BOOKED, NO_SHOW).status()).isEqualTo(NO_SHOW);
     }
 
     @Test
@@ -452,6 +556,13 @@ class WorkOrderStatusServiceTest {
         }
         when(this.workOrderRepository.findByIdForUpdate(ID)).thenReturn(Optional.of(workOrder));
         return workOrder;
+    }
+
+    /** Marko's booking for this time. */
+    private WorkOrder booking(LocalDateTime scheduledAt) {
+        WorkOrder booking = workOrder(BOOKED, this.marko);
+        booking.setScheduledAt(scheduledAt);
+        return booking;
     }
 
     private User user(Long id, String name, Role role) {

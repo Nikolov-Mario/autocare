@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * jobs; a customer or vehicle with any work order can't be deleted; while a car is in the shop, it and its customer
  * can't be deactivated and its owner can't be changed; and both carry the number of their work orders.
  * <p>
- * Phones in this class start with 0743; plates with WL.
+ * What open bookings change is in {@code BookingLinksApiTest}. Phones in this class start with 0743; plates with WL.
  */
 class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
 
@@ -80,7 +80,7 @@ class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
     }
 
     @ParameterizedTest
-    @EnumSource(value = WorkOrderStatus.class, names = {"BOOKED", "NO_SHOW"}, mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(WorkOrderStatus.class)
     void deletingAVehicle_withAWorkOrderInAnyStatus_isRefused(WorkOrderStatus status) throws Exception {
         Vehicle car = car("WL 200 " + status.ordinal(), customer("Горан", "Бришев", "074 300 002"));
         workOrder(car, status);
@@ -365,17 +365,8 @@ class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
         return vehicle(plate, "Opel", "Astra", 2010, owner);
     }
 
-    private ResultActions changeOwner(Vehicle vehicle, Customer newOwner) throws Exception {
-        return send(this.admin, post("/api/vehicles/" + vehicle.getId() + "/change-owner"),
-                json("ownerId", newOwner.getId()));
-    }
-
     private ResultActions deleteCustomer(Customer customer) throws Exception {
         return send(this.admin, delete("/api/customers/delete/" + customer.getId()), "");
-    }
-
-    private static String message(ResultActions result) throws Exception {
-        return read(result, "$.message");
     }
 
     /** When the car came in, from the first line of the status log. */

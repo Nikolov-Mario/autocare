@@ -30,6 +30,7 @@ import org.springframework.http.HttpStatus;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -238,6 +239,31 @@ class CustomerServiceTest {
                     assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "name", "Зоран Димовски",
                             "vehicleId", 20L, "plate", "KU 2202 AD", "workOrderId", 1L,
                             "status", WorkOrderStatus.IN_PROGRESS, "inShopCount", 1, "bookingCount", 0));
+                });
+        assertThat(zoran.isActive()).isTrue();
+    }
+
+    @Test
+    void deactivate_whileTheyHaveAnOpenBooking_isRefused_namingItWithItsPlate_andTheyStayActive() {
+        Customer zoran = customer(3L, "Зоран", "Димовски", true);
+        when(this.customerRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(zoran));
+        Vehicle punto = new Vehicle("KU 2202 AD", "KU2202AD", new Make("Fiat"), "Punto", 2009, zoran);
+        punto.setId(20L);
+        WorkOrder booking = new WorkOrder(punto, zoran, WorkOrderStatus.BOOKED, "Зимски гуми");
+        booking.setId(1L);
+        booking.setScheduledAt(LocalDateTime.parse("2026-12-28T09:00"));
+        when(this.workOrderRepository.findOpenBookingsByCustomer(zoran)).thenReturn(List.of(booking));
+
+        assertThatThrownBy(() -> this.service.deactivate(3L))
+                .isInstanceOfSatisfying(CustomerHasUnfinishedWorkException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("CUSTOMER_VEHICLE_BOOKED");
+                    assertThat(ex.getMessage()).isEqualTo("Клиентот Зоран Димовски не може да се деактивира додека има "
+                            + "закажан термин: KU 2202 AD, 28.12.2026 во 09:00 (Зимски гуми). "
+                            + "Прво откажете го терминот или, ако поминал, означете „Не се појави“.");
+                    assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "name", "Зоран Димовски",
+                            "vehicleId", 20L, "plate", "KU 2202 AD", "workOrderId", 1L,
+                            "status", WorkOrderStatus.BOOKED, "inShopCount", 0, "bookingCount", 1));
                 });
         assertThat(zoran.isActive()).isTrue();
     }

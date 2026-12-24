@@ -236,17 +236,6 @@ class WalkInApiTest extends WorkOrderApiTestSupport {
         return send(this.admin, post("/api/work-orders/add"), json("vehicleId", car.getId(), "reason", reason));
     }
 
-    private ResultActions changeOwner(Vehicle car, Customer newOwner) throws Exception {
-        return send(this.admin, post("/api/vehicles/" + car.getId() + "/change-owner"),
-                json("ownerId", newOwner.getId()));
-    }
-
-    /** The work order that the answer names, as it was saved. */
-    private WorkOrder saved(ResultActions answer) throws Exception {
-        Number id = read(answer, "$.id");
-        return this.workOrderRepository.findById(id.longValue()).orElseThrow();
-    }
-
     private Vehicle car(String plate, Customer owner) {
         return vehicle(plate, "Opel", "Astra", 2010, owner);
     }

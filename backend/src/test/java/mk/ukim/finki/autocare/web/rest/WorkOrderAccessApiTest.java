@@ -24,7 +24,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Who may call the work orders API. A mechanic works only on their own work orders, and sees the customer's name and
- * phone there but nothing else about them. The board, walk-ins, assigning and the two form lists are the admin's.
+ * phone there but nothing else about them. The board, the week calendar, walk-ins, bookings, assigning and the two
+ * form lists are the admin's.
  * <p>
  * Phones in this class start with 0745; plates with WX.
  */
@@ -37,6 +38,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
     private MockHttpSession mechanicSession;
     private Vehicle car;
     private WorkOrder own;
+    private WorkOrder ownBooking;
     private WorkOrder colleagues;
     private WorkOrder unassigned;
 
@@ -58,6 +60,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
         User mechanic = this.userRepository.findByUsername("wx.mechanic").orElseThrow();
         User colleague = createMechanic("wx.colleague", "Колега Приватен", PASSWORD);
         this.own = workOrder(this.car, IN_PROGRESS, mechanic);
+        this.ownBooking = booking(this.car, inDays(-1, 9), mechanic);
         this.colleagues = workOrder(this.car, IN_PROGRESS, colleague);
         this.unassigned = workOrder(this.car, OPEN);
     }
@@ -73,6 +76,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
 
         assertThat(this.workOrderRepository.countByVehicle(this.car)).isEqualTo(workOrders);
         assertThat(reload(this.own).getMechanic()).isNotNull();
+        assertThat(reload(this.ownBooking).getScheduledAt()).isEqualTo(inDays(-1, 9));
     }
 
     /** A colleague's and an unassigned one get the same answer, which says nothing about the work order. */
@@ -102,6 +106,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
     void aMechanicsAnswers_haveTheCustomersNameAndPhone_andNothingElseAboutThem() throws Exception {
         List<MvcResult> results = new ArrayList<>(callsOn(this.own, this.mechanicSession));
         results.add(perform(get("/api/work-orders/mine"), this.mechanicSession));
+        results.addAll(callsOn(this.ownBooking, this.mechanicSession));
         results.addAll(callsOn(this.colleagues, this.mechanicSession));
         results.addAll(adminsCalls(this.mechanicSession));
 
@@ -148,6 +153,8 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
                 post("/api/work-orders/add").content(json("vehicleId", this.car.getId(), "reason", REASON)),
                 put("/api/work-orders/edit/" + id).content(form(0, null, "Сменето масло", null)),
                 post("/api/work-orders/" + id + "/assign").content("{}"),
+                post("/api/work-orders/bookings/add").content(newBooking()),
+                put("/api/work-orders/bookings/edit/" + this.ownBooking.getId()).content(movedBooking()),
                 post("/api/work-orders/" + id + "/status")
                         .content(json("fromStatus", "IN_PROGRESS", "status", "CANCELLED")))) {
             MvcResult result = perform(request.contentType(MediaType.APPLICATION_JSON), this.admin);
@@ -158,6 +165,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
         assertThat(reload(this.own).getStatus()).isEqualTo(IN_PROGRESS);
         assertThat(reload(this.own).getMechanic()).isNotNull();
         assertThat(reload(this.own).getWorkDone()).isNull();
+        assertThat(reload(this.ownBooking).getScheduledAt()).isEqualTo(inDays(-1, 9));
     }
 
     @Test
@@ -168,6 +176,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
         List<MvcResult> results = new ArrayList<>(callsOn(unknown, this.admin));
         results.addAll(callsOn(unknown, this.mechanicSession));
         results.add(perform(withJson(post("/api/work-orders/999999/assign"), "{}"), this.admin));
+        results.add(perform(withJson(put("/api/work-orders/bookings/edit/999999"), movedBooking()), this.admin));
 
         for (MvcResult result : results) {
             assertThat(result.getResponse().getStatus()).as(describe(result)).isEqualTo(404);
@@ -193,8 +202,21 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
                 perform(withJson(post("/api/work-orders/add"),
                         json("vehicleId", this.car.getId(), "reason", REASON)), session),
                 perform(withJson(post("/api/work-orders/" + this.own.getId() + "/assign"), "{}"), session),
+                perform(get("/api/work-orders/bookings?week=2026-12-24"), session),
+                perform(withJson(post("/api/work-orders/bookings/add"), newBooking()), session),
+                perform(withJson(put("/api/work-orders/bookings/edit/" + this.ownBooking.getId()),
+                        movedBooking()), session),
                 perform(get("/api/vehicles/for-work-order"), session),
                 perform(get("/api/users/assignable"), session));
+    }
+
+    private String newBooking() {
+        return json("vehicleId", this.car.getId(), "scheduledAt", inDays(4, 9), "reason", REASON);
+    }
+
+    /** The booking's form, with another time than it has. */
+    private String movedBooking() {
+        return json("scheduledAt", inDays(4, 9), "reason", REASON);
     }
 
     private List<MvcResult> everyCall(MockHttpSession session) throws Exception {
