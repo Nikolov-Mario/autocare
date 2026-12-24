@@ -42,6 +42,7 @@ import mk.ukim.finki.autocare.repository.WorkOrderStatusChangeRepository;
 import mk.ukim.finki.autocare.service.WorkOrderService;
 import mk.ukim.finki.autocare.service.WorkOrderStatusService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -56,6 +57,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 @Service
 public class WorkOrderServiceImpl implements WorkOrderService {
@@ -96,10 +98,16 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         return onBoard(mechanicId, unassigned, search).stream().map(WorkOrderCardResponse::from).toList();
     }
 
+    /**
+     * Both queries see the database as it was at the first one. Otherwise a booking whose car arrives between them
+     * would be on the board twice.
+     */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<MyWorkOrderCardResponse> findMine(Long userId) {
-        return onBoard(userId, false, null).stream().map(MyWorkOrderCardResponse::from).toList();
+        List<WorkOrder> bookings = this.workOrderRepository.findOpenBookings(userId);
+        List<WorkOrder> inShop = onBoard(userId, false, null);
+        return Stream.concat(bookings.stream(), inShop.stream()).map(MyWorkOrderCardResponse::from).toList();
     }
 
     @Override

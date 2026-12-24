@@ -141,6 +141,18 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
                                 boolean unassigned, String platePattern);
 
     /**
+     * The bookings assigned to this person whose car hasn't come yet, each with its vehicle and customer. One whose
+     * time has passed is there too, until it's marked as arrived, cancelled or a no-show. The earliest is first, and of
+     * two at the same time the one that was booked first.
+     */
+    @EntityGraph(attributePaths = {"vehicle.make", "customer"})
+    @Query("""
+            select w from WorkOrder w
+            where w.status = BOOKED and w.mechanic.id = :mechanicId
+            order by w.scheduledAt, w.id""")
+    List<WorkOrder> findOpenBookings(Long mechanicId);
+
+    /**
      * The work orders that were booked for a time from {@code from} until just before {@code until}, whatever their
      * status is now, each with its vehicle, customer and mechanic. The earliest is first, and of two at the same time
      * the one that was booked first. A walk-in has no booking time, so it's never one of them.

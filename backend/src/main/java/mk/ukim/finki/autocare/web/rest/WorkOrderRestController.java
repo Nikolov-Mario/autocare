@@ -62,8 +62,8 @@ public class WorkOrderRestController {
     }
 
     /**
-     * {@code GET /api/work-orders/mine}: the cards of the logged-in user's own board, the newest arrival first, with
-     * the customer's name and phone.
+     * {@code GET /api/work-orders/mine}: the cards of the logged-in user's own board, with the customer's name and
+     * phone. Their bookings come first, the earliest on top, and then the cars in the shop, the newest arrival first.
      */
     @GetMapping("/mine")
     public List<MyWorkOrderCardResponse> findMine(@AuthenticationPrincipal User user) {

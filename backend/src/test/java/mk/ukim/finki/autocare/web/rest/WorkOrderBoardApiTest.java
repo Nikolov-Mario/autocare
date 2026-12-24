@@ -213,8 +213,8 @@ class WorkOrderBoardApiTest extends WorkOrderApiTestSupport {
                 .andExpect(jsonPath("$[2].customer.lastName").value("Таблев"))
                 .andExpect(jsonPath("$[2].customer.phone").value("+38974100001"));
 
-        assertThat(fields(mine, "$[0]")).containsExactlyInAnyOrder("id", "status", "plate", "make", "model",
-                "reason", "customer");
+        assertThat(fields(mine, "$[0]")).containsExactlyInAnyOrder("id", "status", "scheduledAt", "plate", "make",
+                "model", "reason", "customer");
         assertThat(fields(mine, "$[0].customer")).containsExactlyInAnyOrder("firstName", "lastName", "phone");
 
         // It has no filter and no search, so sending them changes nothing.

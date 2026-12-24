@@ -30,7 +30,8 @@ public interface WorkOrderService {
 
     /**
      * The user's own board: as {@link #findBoard}, but only the work orders assigned to them, with the customer's name
-     * and phone.
+     * and phone. Before those come the bookings assigned to them whose car hasn't come yet, however far ahead and also
+     * when their time has passed. The earliest booking is first.
      *
      * @param userId the logged-in user
      */
