@@ -41,14 +41,17 @@ import org.springframework.http.HttpStatus;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.BOOKED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.CANCELLED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.COMPLETED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.IN_PROGRESS;
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.NO_SHOW;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.OPEN;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.WAITING_FOR_PARTS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,8 +62,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The status rules in the service: every move of a car in the shop and who may make it, what completing and reopening
- * need, moves from an outdated screen, and the status log.
+ * The status rules in the service: every move of a booking and of a car in the shop, and who may make it, what
+ * completing and reopening need, moves from an outdated screen, and the status log.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -69,11 +72,14 @@ class WorkOrderStatusServiceTest {
     private static final Long ID = 1L;
     private static final Instant NOW = Instant.parse("2026-12-21T10:00:00Z");
 
-    /** One row of the business spec's table for the in-shop stage, written out by hand. */
+    /** One row of the business spec's tables for the booked and the in-shop stage, written out by hand. */
     private record Move(WorkOrderStatus from, WorkOrderStatus to, boolean adminOnly) {
     }
 
     private static final List<Move> MOVES = List.of(
+            new Move(BOOKED, OPEN, true),
+            new Move(BOOKED, CANCELLED, true),
+            new Move(BOOKED, NO_SHOW, true),
             new Move(OPEN, IN_PROGRESS, false),
             new Move(IN_PROGRESS, WAITING_FOR_PARTS, false),
             new Move(WAITING_FOR_PARTS, IN_PROGRESS, false),
@@ -337,14 +343,14 @@ class WorkOrderStatusServiceTest {
         assertThat(change(this.admin, COMPLETED, IN_PROGRESS).status()).isEqualTo(IN_PROGRESS);
     }
 
-    /** Only a reopen puts a car back in the shop, so only a reopen asks whether the vehicle and customer are active. */
+    /** Only an arrival and a reopen put a car in the shop, so only they need an active vehicle and customer. */
     @Test
     void theOtherMoves_doNotNeedAnActiveVehicleOrCustomer() {
         this.golf.setActive(false);
         this.customer.setActive(false);
 
         for (Move move : MOVES) {
-            if (move.from() != COMPLETED) {
+            if (move.to() != OPEN && move.from() != COMPLETED) {
                 workOrder(move.from(), this.marko);
                 assertThat(change(this.admin, move).status()).as(move.toString()).isEqualTo(move.to());
             }
@@ -435,12 +441,15 @@ class WorkOrderStatusServiceTest {
         return this.service.changeStatus(ID, user.getId(), new StatusChangeDto(from, to));
     }
 
-    /** With "work done" filled in, so completing isn't refused for that. */
+    /** With "work done" filled in, so completing isn't refused for that. A booking was for an hour ago. */
     private WorkOrder workOrder(WorkOrderStatus status, User mechanic) {
         WorkOrder workOrder = new WorkOrder(this.golf, this.customer, status, "Чука напред лево при кочење");
         workOrder.setId(ID);
         workOrder.setMechanic(mechanic);
         workOrder.setWorkDone("Сменети плочки");
+        if (status == BOOKED) {
+            workOrder.setScheduledAt(LocalDateTime.now(this.clock).minusHours(1));
+        }
         when(this.workOrderRepository.findByIdForUpdate(ID)).thenReturn(Optional.of(workOrder));
         return workOrder;
     }

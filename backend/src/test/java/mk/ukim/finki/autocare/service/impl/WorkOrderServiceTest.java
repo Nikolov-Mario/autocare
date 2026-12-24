@@ -343,11 +343,15 @@ class WorkOrderServiceTest {
 
     @ParameterizedTest
     @EnumSource(WorkOrderStatus.class)
-    void editAndAssign_workOnlyWhileTheJobIsUnfinishedInTheShop(WorkOrderStatus status) {
+    void edit_worksOnlyWhileTheJobIsUnfinishedInTheShop_andAssign_alsoOnABooking(WorkOrderStatus status) {
         WorkOrder workOrder = workOrder(status, this.marko);
 
-        if (WorkOrderStatus.IN_SHOP.contains(status)) {
-            this.service.edit(ID, 11L, form(0));
+        if (WorkOrderStatus.IN_SHOP.contains(status) || status == WorkOrderStatus.BOOKED) {
+            if (status == WorkOrderStatus.BOOKED) {
+                assertReadOnly(status, () -> this.service.edit(ID, 10L, form(0)));
+            } else {
+                this.service.edit(ID, 11L, form(0));
+            }
             this.service.assign(ID, new MechanicChangeDto(12L));
             assertThat(workOrder.getMechanic()).isSameAs(this.stefan);
             assertThat(workOrder.getStatus()).as("the status stays").isEqualTo(status);

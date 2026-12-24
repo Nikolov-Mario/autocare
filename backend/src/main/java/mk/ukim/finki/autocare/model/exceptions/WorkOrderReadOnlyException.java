@@ -5,8 +5,8 @@ import mk.ukim.finki.autocare.model.WorkOrder;
 import java.util.Map;
 
 /**
- * A work order's details and mechanic can be changed only while the car is in the shop and the job isn't finished.
- * A completed one has to be reopened first.
+ * A work order's details can be changed only while the car is in the shop and the job isn't finished, and its mechanic
+ * also while it's booked. A completed one has to be reopened first.
  */
 public class WorkOrderReadOnlyException extends ConflictException {
 

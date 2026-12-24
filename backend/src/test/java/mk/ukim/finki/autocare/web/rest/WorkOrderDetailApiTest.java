@@ -71,6 +71,7 @@ class WorkOrderDetailApiTest extends WorkOrderApiTestSupport {
                     .andExpect(jsonPath("$.customer.phone").value("+38973100001"))
                     .andExpect(jsonPath("$.mechanic.id").value(this.mechanic.getId()))
                     .andExpect(jsonPath("$.mechanic.name").value("Дејан Детален"))
+                    .andExpect(jsonPath("$.scheduledAt").isEmpty())
                     .andExpect(jsonPath("$.reason").value(REASON))
                     .andExpect(jsonPath("$.mileageAtIntake").value(152300))
                     .andExpect(jsonPath("$.lastRecordedMileage").isEmpty())
@@ -88,8 +89,8 @@ class WorkOrderDetailApiTest extends WorkOrderApiTestSupport {
             assertThat(Instant.parse(read(page, "$.statusLog[0].changedAt")))
                     .isEqualTo(logLines(job).getFirst().getChangedAt());
             assertThat(fields(page, "$")).containsExactlyInAnyOrder("id", "status", "vehicle", "customer", "mechanic",
-                    "reason", "mileageAtIntake", "lastRecordedMileage", "workDone", "internalNotes", "parts",
-                    "completedAt", "statusLog", "editVersion");
+                    "scheduledAt", "reason", "mileageAtIntake", "lastRecordedMileage", "workDone", "internalNotes",
+                    "parts", "completedAt", "statusLog", "editVersion");
             assertThat(fields(page, "$.vehicle")).containsExactlyInAnyOrder("id", "plate", "make", "model", "year",
                     "vin", "fuelType", "active");
             assertThat(fields(page, "$.customer")).containsExactlyInAnyOrder("firstName", "lastName", "phone");

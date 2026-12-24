@@ -11,9 +11,11 @@ import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MechanicRequiredException;
+import mk.ukim.finki.autocare.model.exceptions.NoShowTooEarlyException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveAdminOnlyException;
 import mk.ukim.finki.autocare.model.exceptions.StatusMoveNotAllowedException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleAlreadyInShopException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.WorkDoneRequiredException;
@@ -31,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Service
 public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
@@ -81,7 +84,9 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
         Instant now = Instant.now(this.clock);
         switch (move) {
             case COMPLETE -> complete(workOrder, now);
-            case REOPEN -> checkCanReopen(workOrder);
+            case REOPEN -> lockActiveVehicleAndCustomer(workOrder);
+            case ARRIVE -> checkCanArrive(workOrder);
+            case MARK_NO_SHOW -> checkDropOffTimeHasCome(workOrder, now);
             default -> {
                 // The other moves change only the status.
             }
@@ -111,11 +116,30 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
     }
 
     /**
-     * An inactive vehicle or customer never has a car in the shop. The customer is the one the work was done for,
-     * who may not own the vehicle any more. Both are locked, so neither can be deactivated in the meantime. The
-     * mechanic stays, even one deactivated since.
+     * The car may come in at any time, a day early too, but not while it's in the shop already. The vehicle is locked
+     * by then, so a walk-in for it at the same moment waits, or is waited for here.
      */
-    private void checkCanReopen(WorkOrder workOrder) {
+    private void checkCanArrive(WorkOrder booking) {
+        Vehicle vehicle = lockActiveVehicleAndCustomer(booking);
+        this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP).stream().findFirst()
+                .ifPresent(arrival -> {
+                    throw new VehicleAlreadyInShopException(arrival, this.clock.getZone(), null);
+                });
+    }
+
+    /** Until its drop-off time, by the shop's clock, a booking can only be cancelled. */
+    private void checkDropOffTimeHasCome(WorkOrder booking, Instant now) {
+        if (LocalDateTime.ofInstant(now, this.clock.getZone()).isBefore(booking.getScheduledAt())) {
+            throw new NoShowTooEarlyException(booking);
+        }
+    }
+
+    /**
+     * For the moves that put a car in the shop, an arrival and a reopening: an inactive vehicle or customer never has a
+     * car there. The customer is the one the work is done for, who may not own the vehicle any more. Both are locked,
+     * so neither can be deactivated in the meantime. The mechanic stays, even one deactivated since.
+     */
+    private Vehicle lockActiveVehicleAndCustomer(WorkOrder workOrder) {
         Long vehicleId = workOrder.getVehicle().getId();
         Vehicle vehicle = this.vehicleRepository.findByIdForUpdate(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleId));
@@ -128,6 +152,7 @@ public class WorkOrderStatusServiceImpl implements WorkOrderStatusService {
         if (!customer.isActive()) {
             throw new CustomerInactiveException(customer, null);
         }
+        return vehicle;
     }
 
     /** Adds a line to the status log: from {@code from}, {@code null} on the first line, to the current status. */

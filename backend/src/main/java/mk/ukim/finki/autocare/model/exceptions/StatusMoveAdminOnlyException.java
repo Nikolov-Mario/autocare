@@ -4,7 +4,10 @@ import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 
 import java.util.Map;
 
-/** The move exists, but only the admin may make it: cancelling a work order or reopening a completed one. */
+/**
+ * The move exists, but only the admin may make it: what becomes of a booking, cancelling a work order, or reopening a
+ * completed one.
+ */
 public class StatusMoveAdminOnlyException extends ForbiddenException {
 
     public StatusMoveAdminOnlyException(WorkOrderStatus from, WorkOrderStatus to) {

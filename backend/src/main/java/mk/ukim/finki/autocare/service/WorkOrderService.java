@@ -1,7 +1,9 @@
 package mk.ukim.finki.autocare.service;
 
+import mk.ukim.finki.autocare.model.dto.BookingDto;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
+import mk.ukim.finki.autocare.model.dto.NewBookingDto;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
@@ -42,6 +44,21 @@ public interface WorkOrderService {
     WorkOrderCreatedResponse addWalkIn(Long userId, NewWalkInDto dto);
 
     /**
+     * Books a car for the vehicle's current owner. It starts as booked, and its status log gets the first line. Refused
+     * when the vehicle or its owner is inactive, when the time has passed, when the same car is already booked for that
+     * time, and when the chosen mechanic is deactivated. A car that is in the shop today can be booked.
+     *
+     * @param userId the logged-in user who adds it
+     */
+    WorkOrderCreatedResponse addBooking(Long userId, NewBookingDto dto);
+
+    /**
+     * Changes the time and the reason of a booking, until the car comes. A new time follows the same rules as in
+     * {@link #addBooking}; an unchanged one isn't checked again.
+     */
+    WorkOrderDetailResponse editBooking(Long id, BookingDto dto);
+
+    /**
      * Everything the work order's page shows, whatever its status. The admin may open any work order, a mechanic only
      * the ones assigned to them.
      *
@@ -59,7 +76,8 @@ public interface WorkOrderService {
     WorkOrderDetailResponse edit(Long id, Long userId, WorkOrderDto dto);
 
     /**
-     * Gives an unfinished work order in the shop to an active mechanic or the admin, or to nobody. The status stays.
+     * Gives a booking, or an unfinished work order in the shop, to an active mechanic or the admin, or to nobody. The
+     * status stays.
      */
     WorkOrderDetailResponse assign(Long id, MechanicChangeDto dto);
 }

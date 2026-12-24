@@ -5,17 +5,23 @@ import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import java.util.Arrays;
 import java.util.Optional;
 
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.BOOKED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.CANCELLED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.COMPLETED;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.IN_PROGRESS;
+import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.NO_SHOW;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.OPEN;
 import static mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus.WAITING_FOR_PARTS;
 
 /**
- * Every status move a work order can make while the car is in the shop, and who may make it.
+ * Every status move a work order can make, as a booking and while the car is in the shop, and who may make it.
  * A move that isn't here isn't allowed for anyone.
  */
 enum StatusMove {
+
+    ARRIVE(BOOKED, OPEN, Who.ADMIN),
+    CANCEL_BOOKING(BOOKED, CANCELLED, Who.ADMIN),
+    MARK_NO_SHOW(BOOKED, NO_SHOW, Who.ADMIN),
 
     START(OPEN, IN_PROGRESS, Who.ADMIN_OR_ASSIGNED_MECHANIC),
     WAIT_FOR_PARTS(IN_PROGRESS, WAITING_FOR_PARTS, Who.ADMIN_OR_ASSIGNED_MECHANIC),

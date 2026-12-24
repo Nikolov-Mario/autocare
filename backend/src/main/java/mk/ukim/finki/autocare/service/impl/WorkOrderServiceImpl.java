@@ -5,8 +5,10 @@ import mk.ukim.finki.autocare.model.PartLine;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
+import mk.ukim.finki.autocare.model.dto.BookingDto;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
+import mk.ukim.finki.autocare.model.dto.NewBookingDto;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.PartLineDto;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
@@ -14,11 +16,14 @@ import mk.ukim.finki.autocare.model.dto.WorkOrderCreatedResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDetailResponse;
 import mk.ukim.finki.autocare.model.dto.WorkOrderDto;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import mk.ukim.finki.autocare.model.exceptions.BookingReadOnlyException;
+import mk.ukim.finki.autocare.model.exceptions.BookingTimePassedException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MechanicInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.PartLineNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.UserNotFoundException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleAlreadyBookedException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleAlreadyInShopException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
@@ -42,6 +47,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,14 +104,45 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     public WorkOrderCreatedResponse addWalkIn(Long userId, NewWalkInDto dto) {
         User user = getUser(userId);
         lockMechanic(dto.mechanicId());
-        Vehicle vehicle = getVehicleThatCanComeIn(dto.vehicleId());
-        User mechanic = dto.mechanicId() == null ? null : getActiveMechanic(dto.mechanicId());
+        Vehicle vehicle = lockActiveVehicle(dto.vehicleId());
+        checkNotInShop(vehicle);
 
         WorkOrder workOrder = new WorkOrder(vehicle, vehicle.getOwner(), WorkOrderStatus.OPEN, dto.reason().strip());
-        workOrder.setMechanic(mechanic);
-        this.workOrderRepository.save(workOrder);
-        this.workOrderStatusService.startLog(workOrder, user);
-        return WorkOrderCreatedResponse.from(workOrder);
+        return add(workOrder, dto.mechanicId(), user);
+    }
+
+    @Override
+    @Transactional
+    public WorkOrderCreatedResponse addBooking(Long userId, NewBookingDto dto) {
+        User user = getUser(userId);
+        lockMechanic(dto.mechanicId());
+        Vehicle vehicle = lockActiveVehicle(dto.vehicleId());
+        LocalDateTime scheduledAt = wholeMinutes(dto.scheduledAt());
+        checkCanBeBookedFor(vehicle, scheduledAt);
+
+        WorkOrder booking = new WorkOrder(vehicle, vehicle.getOwner(), WorkOrderStatus.BOOKED, dto.reason().strip());
+        booking.setScheduledAt(scheduledAt);
+        return add(booking, dto.mechanicId(), user);
+    }
+
+    /**
+     * The work order is locked, so the time can't change while the car is being marked as arrived. The vehicle is
+     * locked for a new time only, so the same car can't get two bookings at that time at the same moment.
+     */
+    @Override
+    @Transactional
+    public WorkOrderDetailResponse editBooking(Long id, BookingDto dto) {
+        WorkOrder booking = getForUpdate(id);
+        if (booking.getStatus() != WorkOrderStatus.BOOKED) {
+            throw new BookingReadOnlyException(booking);
+        }
+        LocalDateTime scheduledAt = wholeMinutes(dto.scheduledAt());
+        if (!scheduledAt.equals(booking.getScheduledAt())) {
+            checkCanBeBookedFor(lockVehicle(booking.getVehicle().getId()), scheduledAt);
+            booking.setScheduledAt(scheduledAt);
+        }
+        booking.setReason(dto.reason().strip());
+        return detail(booking);
     }
 
     @Override
@@ -152,9 +190,19 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     public WorkOrderDetailResponse assign(Long id, MechanicChangeDto dto) {
         lockMechanic(dto.mechanicId());
         WorkOrder workOrder = getForUpdate(id);
-        checkUnfinishedInShop(workOrder);
+        if (workOrder.getStatus() != WorkOrderStatus.BOOKED) {
+            checkUnfinishedInShop(workOrder);
+        }
         workOrder.setMechanic(dto.mechanicId() == null ? null : getActiveMechanic(dto.mechanicId()));
         return detail(workOrder);
+    }
+
+    /** Saves a new work order with its mechanic, if one was chosen, and the first line of its status log. */
+    private WorkOrderCreatedResponse add(WorkOrder workOrder, Long mechanicId, User createdBy) {
+        workOrder.setMechanic(mechanicId == null ? null : getActiveMechanic(mechanicId));
+        this.workOrderRepository.save(workOrder);
+        this.workOrderStatusService.startLog(workOrder, createdBy);
+        return WorkOrderCreatedResponse.from(workOrder);
     }
 
     private List<WorkOrder> onBoard(Long mechanicId, boolean unassigned, String plate) {
@@ -223,13 +271,12 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     }
 
     /**
-     * An active vehicle of an active customer that isn't in the shop already. Both are locked, the vehicle first. So
-     * when „Нов налог“ is saved twice at the same moment, the second one waits here and then finds the first, and
-     * neither the vehicle nor its owner can be deactivated in the meantime.
+     * An active vehicle of an active customer, for a new work order. Both are locked, the vehicle first. So when the
+     * same form is saved twice at the same moment, the second one waits here and then finds the first, and neither the
+     * vehicle nor its owner can be deactivated in the meantime.
      */
-    private Vehicle getVehicleThatCanComeIn(Long id) {
-        Vehicle vehicle = this.vehicleRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new VehicleNotFoundException(id));
+    private Vehicle lockActiveVehicle(Long id) {
+        Vehicle vehicle = lockVehicle(id);
         if (!vehicle.isActive()) {
             throw new VehicleInactiveException(vehicle, VEHICLE_FIELD);
         }
@@ -239,11 +286,39 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         if (!owner.isActive()) {
             throw new CustomerInactiveException(owner, VEHICLE_FIELD);
         }
+        return vehicle;
+    }
+
+    private Vehicle lockVehicle(Long id) {
+        return this.vehicleRepository.findByIdForUpdate(id).orElseThrow(() -> new VehicleNotFoundException(id));
+    }
+
+    /** One visit is one work order. A booking for the car doesn't count. Lock the vehicle first. */
+    private void checkNotInShop(Vehicle vehicle) {
         this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP).stream().findFirst()
                 .ifPresent(arrival -> {
-                    throw new VehicleAlreadyInShopException(arrival, this.clock.getZone());
+                    throw new VehicleAlreadyInShopException(arrival, this.clock.getZone(), VEHICLE_FIELD);
                 });
-        return vehicle;
+    }
+
+    /**
+     * A time that hasn't passed by the shop's clock, the current minute included, and at which this car has no other
+     * open booking. Other cars at the same time don't matter. Lock the vehicle first.
+     */
+    private void checkCanBeBookedFor(Vehicle vehicle, LocalDateTime scheduledAt) {
+        if (scheduledAt.isBefore(wholeMinutes(LocalDateTime.now(this.clock)))) {
+            throw new BookingTimePassedException(scheduledAt);
+        }
+        this.workOrderRepository
+                .findFirstByVehicleAndStatusAndScheduledAt(vehicle, WorkOrderStatus.BOOKED, scheduledAt)
+                .ifPresent(existing -> {
+                    throw new VehicleAlreadyBookedException(existing);
+                });
+    }
+
+    /** Bookings are made in whole minutes, so two for the same minute are always found to be at the same time. */
+    private static LocalDateTime wholeMinutes(LocalDateTime time) {
+        return time.truncatedTo(ChronoUnit.MINUTES);
     }
 
     /**

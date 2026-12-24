@@ -6,6 +6,7 @@ import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -15,6 +16,8 @@ import java.util.List;
  * @param vehicle             the same fields as in the plate lookup
  * @param customer            the customer the work is done for, who may not own the vehicle any more
  * @param mechanic            {@code null} while unassigned
+ * @param scheduledAt         when a booked car is dropped off, by the shop's clock; {@code null} for a walk-in. It
+ *                            stays after the car has come.
  * @param completedAt         when the work was first completed, or {@code null} if it never was
  * @param lastRecordedMileage the mileage of the vehicle's most recent earlier visit that has one, or {@code null}.
  *                            The page warns when a lower one is entered.
@@ -28,6 +31,7 @@ public record WorkOrderDetailResponse(
         VehicleLookupResponse vehicle,
         WorkOrderCustomerResponse customer,
         MechanicResponse mechanic,
+        LocalDateTime scheduledAt,
         String reason,
         Integer mileageAtIntake,
         Integer lastRecordedMileage,
@@ -44,7 +48,7 @@ public record WorkOrderDetailResponse(
                 VehicleLookupResponse.from(workOrder.getVehicle()),
                 WorkOrderCustomerResponse.from(workOrder.getCustomer()),
                 workOrder.getMechanic() == null ? null : MechanicResponse.from(workOrder.getMechanic()),
-                workOrder.getReason(), workOrder.getMileageAtIntake(), lastRecordedMileage,
+                workOrder.getScheduledAt(), workOrder.getReason(), workOrder.getMileageAtIntake(), lastRecordedMileage,
                 workOrder.getWorkDone(), workOrder.getInternalNotes(),
                 parts.stream().map(PartLineResponse::from).toList(),
                 workOrder.getCompletedAt(),

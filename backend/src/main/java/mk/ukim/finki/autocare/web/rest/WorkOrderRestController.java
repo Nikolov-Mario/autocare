@@ -2,8 +2,10 @@ package mk.ukim.finki.autocare.web.rest;
 
 import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.User;
+import mk.ukim.finki.autocare.model.dto.BookingDto;
 import mk.ukim.finki.autocare.model.dto.MechanicChangeDto;
 import mk.ukim.finki.autocare.model.dto.MyWorkOrderCardResponse;
+import mk.ukim.finki.autocare.model.dto.NewBookingDto;
 import mk.ukim.finki.autocare.model.dto.NewWalkInDto;
 import mk.ukim.finki.autocare.model.dto.StatusChangeDto;
 import mk.ukim.finki.autocare.model.dto.WorkOrderCardResponse;
@@ -73,6 +75,29 @@ public class WorkOrderRestController {
     @PreAuthorize("hasRole('ADMIN')")
     public WorkOrderCreatedResponse add(@AuthenticationPrincipal User user, @Valid @RequestBody NewWalkInDto dto) {
         return this.workOrderService.addWalkIn(user.getId(), dto);
+    }
+
+    /**
+     * {@code POST /api/work-orders/bookings/add} with {@code {"vehicleId": 1, "scheduledAt": "2026-12-28T09:00",
+     * "reason": "Чука напред лево", "mechanicId": 2}}: a booking. Admin only. The time is the one on the shop's clock,
+     * and the mechanic is optional.
+     */
+    @PostMapping("/bookings/add")
+    @PreAuthorize("hasRole('ADMIN')")
+    public WorkOrderCreatedResponse addBooking(@AuthenticationPrincipal User user,
+                                               @Valid @RequestBody NewBookingDto dto) {
+        return this.workOrderService.addBooking(user.getId(), dto);
+    }
+
+    /**
+     * {@code PUT /api/work-orders/bookings/edit/{id}} with {@code {"scheduledAt": "2026-12-28T09:00",
+     * "reason": "Чука напред лево"}}: moves a booking or corrects its reason, until the car comes. Admin only. The
+     * mechanic is changed with {@link #assign}.
+     */
+    @PutMapping("/bookings/edit/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public WorkOrderDetailResponse editBooking(@PathVariable Long id, @Valid @RequestBody BookingDto dto) {
+        return this.workOrderService.editBooking(id, dto);
     }
 
     /**

@@ -57,7 +57,7 @@ final class WorkOrderNames {
     }
 
     /** On one line. Counted in whole characters, so an emoji is never cut in half. */
-    private static String startOf(String reason) {
+    static String startOf(String reason) {
         String line = reason.strip().replaceAll("\\s+", " ");
         if (line.codePointCount(0, line.length()) <= REASON_LENGTH) {
             return line;

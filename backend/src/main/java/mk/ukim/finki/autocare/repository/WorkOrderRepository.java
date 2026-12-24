@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -61,6 +62,10 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             where w.mechanic = :mechanic and w.status in :statuses and w.completedAt is null
             order by w.id""")
     List<WorkOrder> findNeverCompletedForUpdate(User mechanic, Collection<WorkOrderStatus> statuses);
+
+    /** The vehicle's work order with this status and booking time, if it has one, for example its open booking. */
+    Optional<WorkOrder> findFirstByVehicleAndStatusAndScheduledAt(Vehicle vehicle, WorkOrderStatus status,
+                                                                  LocalDateTime scheduledAt);
 
     /** How many work orders the vehicle has, whatever their status. */
     long countByVehicle(Vehicle vehicle);
