@@ -53,6 +53,24 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     List<WorkOrderStatusChange> findArrivalsByCustomer(Customer customer, Collection<WorkOrderStatus> statuses);
 
     /**
+     * The vehicle's open bookings, the earliest first. One whose time has passed is there too, until it's marked as
+     * arrived, cancelled or a no-show.
+     */
+    @Query("""
+            select w from WorkOrder w
+            where w.status = BOOKED and w.vehicle = :vehicle
+            order by w.scheduledAt, w.id""")
+    List<WorkOrder> findOpenBookingsByVehicle(Vehicle vehicle);
+
+    /** The same for the bookings made for this customer, each with its vehicle. */
+    @EntityGraph(attributePaths = "vehicle")
+    @Query("""
+            select w from WorkOrder w
+            where w.status = BOOKED and w.customer = :customer
+            order by w.scheduledAt, w.id""")
+    List<WorkOrder> findOpenBookingsByCustomer(Customer customer);
+
+    /**
      * The mechanic's work orders in one of these statuses that have never been completed, locked until the transaction
      * ends. One that someone is completing at the same moment is waited for, and then left out.
      */

@@ -42,8 +42,8 @@ public interface UserService extends UserDetailsService {
     /**
      * The user can't log in any more, and an open session ends at its next request. Never the admin.
      * <p>
-     * Their unfinished work orders in the shop become unassigned; completed ones keep their name, and so does one that
-     * was completed before and is reopened now.
+     * Their unfinished work orders become unassigned, open bookings included; completed ones keep their name, and so
+     * does one that was completed before and is reopened now.
      */
     UserResponse deactivate(Long id);
 

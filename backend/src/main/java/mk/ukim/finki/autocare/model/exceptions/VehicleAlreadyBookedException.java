@@ -12,9 +12,8 @@ public class VehicleAlreadyBookedException extends ConflictException {
 
     /** @param existing the car's open booking at that time */
     public VehicleAlreadyBookedException(WorkOrder existing) {
-        super("VEHICLE_ALREADY_BOOKED", "Возилото %s веќе има термин на %s (%s)."
-                        .formatted(existing.getVehicle().getPlate(), BookingTimes.of(existing.getScheduledAt()),
-                                WorkOrderNames.startOf(existing.getReason())),
+        super("VEHICLE_ALREADY_BOOKED", "Возилото %s веќе има термин на %s."
+                        .formatted(existing.getVehicle().getPlate(), WorkOrderNames.ofBooking(existing)),
                 Map.of("vehicleId", existing.getVehicle().getId(), "plate", existing.getVehicle().getPlate(),
                         "workOrderId", existing.getId(), "scheduledAt", existing.getScheduledAt()),
                 "scheduledAt");

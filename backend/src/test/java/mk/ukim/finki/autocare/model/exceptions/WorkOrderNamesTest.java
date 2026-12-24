@@ -17,8 +17,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * How a refusal names a work order: the day the car came in, the status and the start of the reason. And how it counts
- * the others, with the Macedonian singular and plural.
+ * How a refusal names a work order: the day the car came in, the status and the start of the reason. How it lists
+ * several, and how it counts them, with the Macedonian singular and plural.
  */
 class WorkOrderNamesTest {
 
@@ -79,19 +79,17 @@ class WorkOrderNamesTest {
 
     @Test
     void oneWorkOrderInTheWay_isNamed() {
-        assertThat(WorkOrderNames.finishFirst(List.of(arrival("Не пали", NOON)), SKOPJE))
-                .isEqualTo("налог од 19.12.2026, „Отворен“ (Не пали). Прво завршете го или откажете го налогот.");
+        assertThat(inTheWay(arrival("Не пали", NOON))).isEqualTo("е во сервисот: "
+                + "налог од 19.12.2026, „Отворен“ (Не пали). Прво завршете го или откажете го налогот.");
     }
 
     @Test
-    void ofSeveral_theNewestIsNamed_andTheOthersAreCounted() {
+    void several_areAllListed() {
         WorkOrderStatusChange newest = arrival("Не пали", NOON);
         WorkOrderStatusChange older = arrival("Друга причина", NOON.minusSeconds(86_400));
 
-        assertThat(WorkOrderNames.finishFirst(List.of(newest, older), SKOPJE))
-                .isEqualTo("налог од 19.12.2026, „Отворен“ (Не пали), и уште еден налог. "
-                        + "Прво завршете ги или откажете ги налозите.");
-        assertThat(WorkOrderNames.finishFirst(List.of(newest, older, older), SKOPJE)).contains(", и уште 2 налози.");
+        assertThat(inTheWay(newest, older)).isEqualTo("е во сервисот: налог од 19.12.2026, „Отворен“ (Не пали); "
+                + "налог од 18.12.2026, „Отворен“ (Друга причина). Прво завршете ги или откажете ги налозите.");
     }
 
     @ParameterizedTest
@@ -99,6 +97,10 @@ class WorkOrderNamesTest {
             "22, 22 сервисни налози", "101, 101 сервисен налог", "111, 111 сервисни налози"})
     void theCount_usesTheSingularForNumbersEndingIn1_butNotIn11(long number, String text) {
         assertThat(WorkOrderNames.count(number)).isEqualTo(text);
+    }
+
+    private static String inTheWay(WorkOrderStatusChange... newestFirst) {
+        return new UnfinishedWork(List.of(newestFirst), List.of(), SKOPJE).describe("е во сервисот", false);
     }
 
     private static String reasonShownFor(String reason) {

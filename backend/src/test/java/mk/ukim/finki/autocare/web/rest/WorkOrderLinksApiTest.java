@@ -200,7 +200,8 @@ class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
             refusal.andExpect(status().isConflict())
                     .andExpect(jsonPath("$.details.workOrderId").value(cameInLast.getId()))
                     .andExpect(jsonPath("$.details.inShopCount").value(2));
-            assertThat(message(refusal)).contains("налог од " + day(daysAgo(1)) + ", „Во тек“", ", и уште еден налог.");
+            assertThat(message(refusal)).containsSubsequence("налог од " + day(daysAgo(1)) + ", „Во тек“",
+                    "налог од " + day(daysAgo(9)) + ", „Отворен“");
         }
         send(this.admin, post("/api/work-orders/add"), json("vehicleId", car.getId(), "reason", "Не работи климата"))
                 .andExpect(jsonPath("$.code").value("VEHICLE_ALREADY_IN_SHOP"))
@@ -208,7 +209,7 @@ class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
     }
 
     @Test
-    void deactivatingACustomer_withThreeCarsInTheShop_isRefused_namingTheNewest_andCountingTheOthers() throws Exception {
+    void deactivatingACustomer_withThreeCarsInTheShop_isRefused_namingAllThree_theNewestFirst() throws Exception {
         Customer customer = customer("Горан", "Тројца", "074 300 010");
         workOrder(car("WL 340", customer), WAITING_FOR_PARTS, null, daysAgo(3));
         workOrder(car("WL 341", customer), IN_PROGRESS, null, daysAgo(2));
@@ -220,8 +221,11 @@ class WorkOrderLinksApiTest extends WorkOrderApiTestSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CUSTOMER_VEHICLE_IN_SHOP"))
                 .andExpect(jsonPath("$.message").value(("Клиентот Горан Тројца не може да се деактивира додека има "
-                        + "возило во сервисот: WL 342, налог од %s, „Отворен“ (Чука напред лево при кочење), и уште "
-                        + "2 налози. Прво завршете ги или откажете ги налозите.").formatted(day(daysAgo(1)))))
+                        + "возило во сервисот: WL 342, налог од %s, „Отворен“ (Чука напред лево при кочење); "
+                        + "WL 341, налог од %s, „Во тек“ (Чука напред лево при кочење); "
+                        + "WL 340, налог од %s, „Чека делови“ (Чука напред лево при кочење). "
+                        + "Прво завршете ги или откажете ги налозите.")
+                        .formatted(day(daysAgo(1)), day(daysAgo(2)), day(daysAgo(3)))))
                 .andExpect(jsonPath("$.details.customerId").value(customer.getId()))
                 .andExpect(jsonPath("$.details.name").value("Горан Тројца"))
                 .andExpect(jsonPath("$.details.vehicleId").value(newestCar.getId()))

@@ -18,7 +18,7 @@ import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
-import mk.ukim.finki.autocare.model.exceptions.VehicleInShopException;
+import mk.ukim.finki.autocare.model.exceptions.VehicleHasUnfinishedWorkException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInUseException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.VinAlreadyExistsException;
@@ -378,20 +378,21 @@ class VehicleServiceTest {
     }
 
     @Test
-    void deactivate_ofACarInTheShop_isRefused_namingTheNewestJob_andCountingTheOther() {
+    void deactivate_ofACarInTheShop_isRefused_namingEveryJob_theNewestFirst() {
         Vehicle golf = vehicle(20L, "SK 1234 AB", this.ana, true);
         givenInTheShop(golf);
 
         assertThatThrownBy(() -> this.service.deactivate(20L))
-                .isInstanceOfSatisfying(VehicleInShopException.class, ex -> {
+                .isInstanceOfSatisfying(VehicleHasUnfinishedWorkException.class, ex -> {
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(ex.getCode()).isEqualTo("VEHICLE_IN_SHOP");
                     assertThat(ex.getField()).isNull();
                     assertThat(ex.getMessage()).isEqualTo("Возилото SK 1234 AB не може да се деактивира додека е во "
-                            + "сервисот: налог од 16.12.2026, „Отворен“ (Не работи климата), и уште еден налог. "
+                            + "сервисот: налог од 16.12.2026, „Отворен“ (Не работи климата); "
+                            + "налог од 02.11.2026, „Во тек“ (Редовен сервис). "
                             + "Прво завршете ги или откажете ги налозите.");
                     assertThat(ex.getDetails()).isEqualTo(Map.of("vehicleId", 20L, "plate", "SK 1234 AB",
-                            "workOrderId", 2L, "status", WorkOrderStatus.OPEN, "inShopCount", 2));
+                            "workOrderId", 2L, "status", WorkOrderStatus.OPEN, "inShopCount", 2, "bookingCount", 0));
                 });
         assertThat(golf.isActive()).isTrue();
     }
@@ -403,8 +404,9 @@ class VehicleServiceTest {
         when(this.customerRepository.findById(10L)).thenReturn(Optional.of(this.ana));
 
         assertThatThrownBy(() -> this.service.changeOwner(20L, new OwnerChangeDto(12L)))
-                .isInstanceOfSatisfying(VehicleInShopException.class, ex -> assertThat(ex.getMessage()).startsWith(
-                        "Сопственикот на SK 1234 AB не може да се смени додека возилото е во сервисот: налог од "));
+                .isInstanceOf(VehicleHasUnfinishedWorkException.class)
+                .hasMessageStartingWith(
+                        "Сопственикот на SK 1234 AB не може да се смени додека возилото е во сервисот: налог од ");
         assertThat(golf.getOwner()).isSameAs(this.ana);
 
         assertThat(this.service.changeOwner(20L, new OwnerChangeDto(10L)).owner().id()).isEqualTo(10L);

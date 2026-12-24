@@ -9,9 +9,9 @@ import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.CustomerDto;
 import mk.ukim.finki.autocare.model.dto.CustomerResponse;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import mk.ukim.finki.autocare.model.exceptions.CustomerHasUnfinishedWorkException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInUseException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
-import mk.ukim.finki.autocare.model.exceptions.CustomerVehicleInShopException;
 import mk.ukim.finki.autocare.model.exceptions.PhoneAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
@@ -229,7 +229,7 @@ class CustomerServiceTest {
                         Instant.parse("2026-12-19T08:00:00Z"))));
 
         assertThatThrownBy(() -> this.service.deactivate(3L))
-                .isInstanceOfSatisfying(CustomerVehicleInShopException.class, ex -> {
+                .isInstanceOfSatisfying(CustomerHasUnfinishedWorkException.class, ex -> {
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(ex.getCode()).isEqualTo("CUSTOMER_VEHICLE_IN_SHOP");
                     assertThat(ex.getMessage()).isEqualTo("Клиентот Зоран Димовски не може да се деактивира додека има "
@@ -237,7 +237,7 @@ class CustomerServiceTest {
                             + "Прво завршете го или откажете го налогот.");
                     assertThat(ex.getDetails()).isEqualTo(Map.of("customerId", 3L, "name", "Зоран Димовски",
                             "vehicleId", 20L, "plate", "KU 2202 AD", "workOrderId", 1L,
-                            "status", WorkOrderStatus.IN_PROGRESS, "inShopCount", 1));
+                            "status", WorkOrderStatus.IN_PROGRESS, "inShopCount", 1, "bookingCount", 0));
                 });
         assertThat(zoran.isActive()).isTrue();
     }

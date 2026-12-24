@@ -3,7 +3,6 @@ package mk.ukim.finki.autocare.service.impl;
 import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.Make;
 import mk.ukim.finki.autocare.model.Vehicle;
-import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
@@ -16,7 +15,8 @@ import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
-import mk.ukim.finki.autocare.model.exceptions.VehicleInShopException;
+import mk.ukim.finki.autocare.model.exceptions.UnfinishedWork;
+import mk.ukim.finki.autocare.model.exceptions.VehicleHasUnfinishedWorkException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInUseException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.VinAlreadyExistsException;
@@ -145,15 +145,15 @@ public class VehicleServiceImpl implements VehicleService {
         return response(vehicle);
     }
 
-    /** Choosing the current owner again changes nothing, so it's fine while the car is in the shop too. */
+    /** Choosing the current owner again changes nothing, so it's fine while the car is in the shop or booked too. */
     @Override
     @Transactional
     public VehicleResponse changeOwner(Long id, OwnerChangeDto dto) {
         Vehicle vehicle = getForUpdate(id);
         if (!vehicle.getOwner().getId().equals(dto.ownerId())) {
-            List<WorkOrderStatusChange> inShop = findInShop(vehicle);
-            if (!inShop.isEmpty()) {
-                throw VehicleInShopException.onChangeOwner(vehicle, inShop, this.clock.getZone());
+            UnfinishedWork unfinished = findUnfinishedWork(vehicle);
+            if (!unfinished.isEmpty()) {
+                throw VehicleHasUnfinishedWorkException.onChangeOwner(vehicle, unfinished);
             }
         }
         vehicle.setOwner(getActiveCustomer(dto.ownerId()));
@@ -175,9 +175,9 @@ public class VehicleServiceImpl implements VehicleService {
     @Transactional
     public VehicleResponse deactivate(Long id) {
         Vehicle vehicle = getForUpdate(id);
-        List<WorkOrderStatusChange> inShop = findInShop(vehicle);
-        if (!inShop.isEmpty()) {
-            throw VehicleInShopException.onDeactivate(vehicle, inShop, this.clock.getZone());
+        UnfinishedWork unfinished = findUnfinishedWork(vehicle);
+        if (!unfinished.isEmpty()) {
+            throw VehicleHasUnfinishedWorkException.onDeactivate(vehicle, unfinished);
         }
         vehicle.setActive(false);
         return response(vehicle);
@@ -195,17 +195,18 @@ public class VehicleServiceImpl implements VehicleService {
         return this.vehicleRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException(id));
     }
 
-    /** Locked, so the car can't come into the shop while the vehicle is being deactivated, deleted or moved. */
+    /** Locked, so the car can't come in or be booked while the vehicle is being deactivated, deleted or moved. */
     private Vehicle getForUpdate(Long id) {
         return this.vehicleRepository.findByIdForUpdate(id).orElseThrow(() -> new VehicleNotFoundException(id));
     }
 
     /**
-     * When the car came in for each of its unfinished work orders, the last arrival first. There can be two: an old
-     * one reopened next to a new one.
+     * What the car is in the shop and booked for. There can be two unfinished work orders in the shop, an old one
+     * reopened next to a new one, and any number of open bookings.
      */
-    private List<WorkOrderStatusChange> findInShop(Vehicle vehicle) {
-        return this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP);
+    private UnfinishedWork findUnfinishedWork(Vehicle vehicle) {
+        return new UnfinishedWork(this.workOrderRepository.findArrivalsByVehicle(vehicle, WorkOrderStatus.IN_SHOP),
+                this.workOrderRepository.findOpenBookingsByVehicle(vehicle), this.clock.getZone());
     }
 
     private VehicleResponse response(Vehicle vehicle) {

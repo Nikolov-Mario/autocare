@@ -1,17 +1,17 @@
 package mk.ukim.finki.autocare.service.impl;
 
 import mk.ukim.finki.autocare.model.Customer;
-import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.dto.CustomerDetailResponse;
 import mk.ukim.finki.autocare.model.dto.CustomerDto;
 import mk.ukim.finki.autocare.model.dto.CustomerResponse;
 import mk.ukim.finki.autocare.model.dto.CustomerVehicleResponse;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import mk.ukim.finki.autocare.model.exceptions.CustomerHasUnfinishedWorkException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerInUseException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
-import mk.ukim.finki.autocare.model.exceptions.CustomerVehicleInShopException;
 import mk.ukim.finki.autocare.model.exceptions.PhoneAlreadyExistsException;
 import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
+import mk.ukim.finki.autocare.model.exceptions.UnfinishedWork;
 import mk.ukim.finki.autocare.model.validation.PhoneRules;
 import mk.ukim.finki.autocare.repository.CustomerRepository;
 import mk.ukim.finki.autocare.repository.CustomerRepository.VehicleCount;
@@ -119,17 +119,18 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     /**
-     * The work orders that count are the ones done for the customer, not the ones of the cars they own now. It's the
-     * same customer who has to be active for an old work order to be reopened.
+     * The work orders and bookings that count are the ones made for the customer, not the ones of the cars they own
+     * now. It's the same customer who has to be active for an old work order to be reopened.
      */
     @Override
     @Transactional
     public CustomerResponse deactivate(Long id) {
         Customer customer = getForUpdate(id);
-        List<WorkOrderStatusChange> inShop = this.workOrderRepository.findArrivalsByCustomer(customer,
-                WorkOrderStatus.IN_SHOP);
-        if (!inShop.isEmpty()) {
-            throw new CustomerVehicleInShopException(customer, inShop, this.clock.getZone());
+        UnfinishedWork unfinished = new UnfinishedWork(
+                this.workOrderRepository.findArrivalsByCustomer(customer, WorkOrderStatus.IN_SHOP),
+                this.workOrderRepository.findOpenBookingsByCustomer(customer), this.clock.getZone());
+        if (!unfinished.isEmpty()) {
+            throw new CustomerHasUnfinishedWorkException(customer, unfinished);
         }
         customer.setActive(false);
         return response(customer);
@@ -147,7 +148,7 @@ public class CustomerServiceImpl implements CustomerService {
         return this.customerRepository.findById(id).orElseThrow(() -> new CustomerNotFoundException(id));
     }
 
-    /** Locked, so a car can't come into the shop for the customer while they're being deactivated or deleted. */
+    /** Locked, so no car can come in or be booked for the customer while they're being deactivated or deleted. */
     private Customer getForUpdate(Long id) {
         return this.customerRepository.findByIdForUpdate(id).orElseThrow(() -> new CustomerNotFoundException(id));
     }

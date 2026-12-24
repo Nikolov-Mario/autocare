@@ -29,4 +29,7 @@ public enum WorkOrderStatus {
 
     /** The car is in the shop and its job isn't finished. */
     public static final Set<WorkOrderStatus> IN_SHOP = Set.of(OPEN, IN_PROGRESS, WAITING_FOR_PARTS);
+
+    /** There is still work to do: an open booking, or a job in the shop that isn't finished. */
+    public static final Set<WorkOrderStatus> UNFINISHED = Set.of(BOOKED, OPEN, IN_PROGRESS, WAITING_FOR_PARTS);
 }

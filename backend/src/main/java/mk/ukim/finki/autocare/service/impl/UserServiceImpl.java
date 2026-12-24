@@ -122,8 +122,8 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * The user is locked first, so nobody can give them another work order in the meantime. A job that was completed
-     * before and is reopened keeps their name, because they did the work.
+     * The user is locked first, so nobody can give them another work order or booking in the meantime. A job that was
+     * completed before and is reopened keeps their name, because they did the work.
      */
     @Override
     @Transactional
@@ -133,7 +133,7 @@ public class UserServiceImpl implements UserService {
             throw new AdminCannotBeDeactivatedException();
         }
         user.setActive(false);
-        this.workOrderRepository.findNeverCompletedForUpdate(user, WorkOrderStatus.IN_SHOP)
+        this.workOrderRepository.findNeverCompletedForUpdate(user, WorkOrderStatus.UNFINISHED)
                 .forEach(workOrder -> workOrder.setMechanic(null));
         return UserResponse.from(user);
     }

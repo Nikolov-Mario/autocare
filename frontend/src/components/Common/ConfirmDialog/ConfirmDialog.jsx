@@ -45,7 +45,7 @@ export default function ConfirmDialog({ action, onClose }) {
 
   return (
     <AlertDialog open={Boolean(action)} onOpenChange={(open) => !open && close()}>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{shown?.title}</AlertDialogTitle>
           <AlertDialogDescription>{shown?.description}</AlertDialogDescription>

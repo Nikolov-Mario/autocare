@@ -12,7 +12,7 @@ import { toFormErrors } from '@/util/forms'
 export default function ChangeOwnerDialog({ vehicle, onClose, onSaved }) {
   return (
     <Dialog open={Boolean(vehicle)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {vehicle && <ChangeOwnerForm vehicle={vehicle} onCancel={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>

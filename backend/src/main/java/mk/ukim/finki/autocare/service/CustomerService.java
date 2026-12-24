@@ -36,7 +36,10 @@ public interface CustomerService {
      */
     void delete(Long id);
 
-    /** Hides the customer from lists; works for any customer, used or not, who has no car in the shop. */
+    /**
+     * Hides the customer from lists; works for any customer, used or not, who has no car in the shop and no open
+     * booking.
+     */
     CustomerResponse deactivate(Long id);
 
     CustomerResponse reactivate(Long id);
