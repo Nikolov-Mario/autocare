@@ -100,7 +100,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional(readOnly = true)
     public Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable) {
-        Pageable ordered = inPlateOrder(pageable);
+        Pageable ordered = FixedOrder.page(pageable, PLATE_ORDER);
         String key = PlateRules.searchKey(plate);
         if (key.isEmpty()) {
             return Page.empty(ordered);
@@ -112,7 +112,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional(readOnly = true)
     public Page<VehicleChoiceResponse> findForWorkOrder(String search, Pageable pageable) {
-        Pageable ordered = inPlateOrder(pageable);
+        Pageable ordered = FixedOrder.page(pageable, PLATE_ORDER);
         String text = search == null ? "" : collapseSpaces(search);
         Page<Vehicle> vehicles = this.vehicleRepository.searchForWorkOrder(
                 LikePatterns.contains(PlateRules.searchKey(text)), LikePatterns.contains(text), ordered);
@@ -265,14 +265,6 @@ public class VehicleServiceImpl implements VehicleService {
         if (year < MIN_YEAR || year > nextYear) {
             throw new YearOutOfRangeException(MIN_YEAR, nextYear);
         }
-    }
-
-    /** The requested page, for a list that is always sorted by plate: any other order is refused. */
-    private static Pageable inPlateOrder(Pageable pageable) {
-        pageable.getSort().stream().findFirst().ifPresent(order -> {
-            throw new SortNotSupportedException(order.getProperty());
-        });
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), PLATE_ORDER);
     }
 
     /**

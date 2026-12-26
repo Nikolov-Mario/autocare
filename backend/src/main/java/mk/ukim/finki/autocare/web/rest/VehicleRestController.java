@@ -5,8 +5,11 @@ import mk.ukim.finki.autocare.model.dto.NewVehicleDto;
 import mk.ukim.finki.autocare.model.dto.OwnerChangeDto;
 import mk.ukim.finki.autocare.model.dto.VehicleChoiceResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleDto;
+import mk.ukim.finki.autocare.model.dto.VehicleHistoryLookupResponse;
+import mk.ukim.finki.autocare.model.dto.VehicleHistoryResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleLookupResponse;
 import mk.ukim.finki.autocare.model.dto.VehicleResponse;
+import mk.ukim.finki.autocare.service.HistoryService;
 import mk.ukim.finki.autocare.service.VehicleService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -24,9 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The admin's vehicles screen: the shop's vehicles with their owners. Admin only; every response here carries
- * owner fields, so none of it is for mechanics. The one exception is the plate lookup, which has no owner fields:
- * its own {@code @PreAuthorize} replaces the class's, and its own URL rule in {@code WebSecurityConfig} comes
- * before the admin-only one.
+ * owner or customer fields, so none of it is for mechanics. The exceptions are the plate lookup and the service
+ * history opened from it, which have no such fields: their own {@code @PreAuthorize} replaces the class's, and their
+ * own URL rule in {@code WebSecurityConfig} comes before the admin-only one.
  */
 @RestController
 @RequestMapping("/api/vehicles")
@@ -34,9 +37,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class VehicleRestController {
 
     private final VehicleService vehicleService;
+    private final HistoryService historyService;
 
-    public VehicleRestController(VehicleService vehicleService) {
+    public VehicleRestController(VehicleService vehicleService, HistoryService historyService) {
         this.vehicleService = vehicleService;
+        this.historyService = historyService;
     }
 
     /**
@@ -53,8 +58,8 @@ public class VehicleRestController {
     }
 
     /**
-     * {@code GET /api/vehicles/lookup?plate=sk1234&includeInactive=true&page=0}: the plate lookup, the one address
-     * here that mechanics may use. No owner fields and no notes. 20 per page, always sorted by plate; any
+     * {@code GET /api/vehicles/lookup?plate=sk1234&includeInactive=true&page=0}: the plate lookup, which mechanics
+     * may use too. No owner fields and no notes. 20 per page, always sorted by plate; any
      * {@code sort} is refused. Active vehicles only unless {@code includeInactive=true}. An empty {@code plate}
      * gives an empty page.
      */
@@ -64,6 +69,18 @@ public class VehicleRestController {
                                                     @RequestParam(defaultValue = "false") boolean includeInactive,
                                                     @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(this.vehicleService.lookup(plate, includeInactive, pageable));
+    }
+
+    /**
+     * {@code GET /api/vehicles/lookup/{id}/history?page=0}: the completed visits of a vehicle found with the plate
+     * lookup, which mechanics may see too, whoever did the work. The same as {@link #findHistory}, without the
+     * customers.
+     */
+    @GetMapping("/lookup/{id}/history")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MECHANIC')")
+    public PagedModel<VehicleHistoryLookupResponse> lookupHistory(@PathVariable Long id,
+                                                                  @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(this.historyService.lookupByVehicle(id, pageable));
     }
 
     /**
@@ -80,6 +97,16 @@ public class VehicleRestController {
     @GetMapping("/{id}")
     public VehicleResponse findById(@PathVariable Long id) {
         return this.vehicleService.findById(id);
+    }
+
+    /**
+     * {@code GET /api/vehicles/{id}/history?page=0}: the vehicle's completed visits, each with the customer it was
+     * done for. 20 per page, always the last completed first; any {@code sort} is refused.
+     */
+    @GetMapping("/{id}/history")
+    public PagedModel<VehicleHistoryResponse> findHistory(@PathVariable Long id,
+                                                          @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(this.historyService.findByVehicle(id, pageable));
     }
 
     @PostMapping("/add")

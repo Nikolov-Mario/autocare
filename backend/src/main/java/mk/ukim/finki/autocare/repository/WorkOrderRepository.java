@@ -7,6 +7,8 @@ import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
 import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -192,6 +194,11 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             where w.status = BOOKED and w.scheduledAt < :time
             order by w.scheduledAt, w.id""")
     List<WorkOrder> findOpenBookingsBefore(LocalDateTime time);
+
+    /** The vehicle's completed work orders, each with its customer and mechanic. The page gives the order. */
+    @EntityGraph(attributePaths = {"customer", "mechanic"})
+    @Query("select w from WorkOrder w where w.vehicle = :vehicle and w.status = COMPLETED")
+    Page<WorkOrder> findCompletedByVehicle(Vehicle vehicle, Pageable pageable);
 
     /** How many work orders have each of these statuses. A status that none has is left out. */
     @Query("""
