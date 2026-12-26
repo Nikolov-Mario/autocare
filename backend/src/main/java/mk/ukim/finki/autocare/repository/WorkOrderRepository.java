@@ -182,6 +182,26 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             order by w.scheduledAt, w.id""")
     List<WorkOrder> findBookedFor(LocalDateTime from, LocalDateTime until);
 
+    /**
+     * The bookings for a time before this one whose car hasn't come and that nobody has marked as cancelled or a
+     * no-show, each with its vehicle, customer and mechanic, in the same order as {@link #findBookedFor}.
+     */
+    @EntityGraph(attributePaths = {"vehicle.make", "customer", "mechanic"})
+    @Query("""
+            select w from WorkOrder w
+            where w.status = BOOKED and w.scheduledAt < :time
+            order by w.scheduledAt, w.id""")
+    List<WorkOrder> findOpenBookingsBefore(LocalDateTime time);
+
+    /** How many work orders have each of these statuses. A status that none has is left out. */
+    @Query("""
+            select w.status as status, count(w) as workOrderCount,
+                   sum(case when w.mechanic is null then 1 else 0 end) as unassignedCount
+            from WorkOrder w
+            where w.status in :statuses
+            group by w.status""")
+    List<StatusCount> countByStatuses(Collection<WorkOrderStatus> statuses);
+
     /** One row of {@link #countByVehicleIds} or {@link #countByCustomerIds}. */
     interface WorkOrderCount {
 
@@ -189,5 +209,16 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
         Long getRecordId();
 
         long getWorkOrderCount();
+    }
+
+    /** One row of {@link #countByStatuses}. */
+    interface StatusCount {
+
+        WorkOrderStatus getStatus();
+
+        long getWorkOrderCount();
+
+        /** How many of them have no mechanic. */
+        long getUnassignedCount();
     }
 }
