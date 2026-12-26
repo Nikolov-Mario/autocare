@@ -4,7 +4,6 @@ import mk.ukim.finki.autocare.model.Customer;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
-import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -168,14 +167,6 @@ class BookingCalendarApiTest extends WorkOrderApiTestSupport {
 
     private ResultActions week(Object day) throws Exception {
         return this.mockMvc.perform(get("/api/work-orders/bookings").param("week", day.toString()).session(this.admin));
-    }
-
-    /** The car comes at this moment, and each later step is a minute after the one before. */
-    private void arrivedAndThen(WorkOrder booking, Instant arrivedAt, WorkOrderStatus... steps) {
-        WorkOrder job = moved(booking, OPEN, arrivedAt);
-        for (int step = 0; step < steps.length; step++) {
-            job = moved(job, steps[step], arrivedAt.plusSeconds(60L * (step + 1)));
-        }
     }
 
     private Vehicle car(String plate) {

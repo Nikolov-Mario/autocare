@@ -23,9 +23,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * Who may call the work orders API. A mechanic works only on their own work orders, and sees the customer's name and
- * phone there but nothing else about them. The board, the week calendar, walk-ins, bookings, assigning and the two
- * form lists are the admin's.
+ * Who may call the work orders API, the dashboard and the service history. A mechanic works only on their own work
+ * orders, and sees the customer's name and phone there but nothing else about them. The board, the week calendar,
+ * walk-ins, bookings, assigning, the two form lists, the dashboard and the history with customers are the admin's. The
+ * history opened from the plate lookup is for both.
  * <p>
  * Phones in this class start with 0745; plates with WX.
  */
@@ -108,6 +109,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
         results.add(perform(get("/api/work-orders/mine"), this.mechanicSession));
         results.addAll(callsOn(this.ownBooking, this.mechanicSession));
         results.addAll(callsOn(this.colleagues, this.mechanicSession));
+        results.add(lookupHistory(this.mechanicSession));
         results.addAll(adminsCalls(this.mechanicSession));
 
         assertThat(body(results.getFirst())).contains("Никита", "Приватен", "+38974500001");
@@ -207,7 +209,15 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
                 perform(withJson(put("/api/work-orders/bookings/edit/" + this.ownBooking.getId()),
                         movedBooking()), session),
                 perform(get("/api/vehicles/for-work-order"), session),
-                perform(get("/api/users/assignable"), session));
+                perform(get("/api/users/assignable"), session),
+                perform(get("/api/dashboard"), session),
+                perform(get("/api/vehicles/" + this.car.getId() + "/history"), session),
+                perform(get("/api/history"), session),
+                perform(get("/api/users/staff"), session));
+    }
+
+    private MvcResult lookupHistory(MockHttpSession session) throws Exception {
+        return perform(get("/api/vehicles/lookup/" + this.car.getId() + "/history"), session);
     }
 
     private String newBooking() {
@@ -223,6 +233,7 @@ class WorkOrderAccessApiTest extends WorkOrderApiTestSupport {
         List<MvcResult> results = new ArrayList<>(adminsCalls(session));
         results.addAll(callsOn(this.own, session));
         results.add(perform(get("/api/work-orders/mine"), session));
+        results.add(lookupHistory(session));
         return results;
     }
 

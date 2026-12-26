@@ -2,6 +2,7 @@ package mk.ukim.finki.autocare.web.rest;
 
 import mk.ukim.finki.autocare.model.BaseEntity;
 import mk.ukim.finki.autocare.model.Customer;
+import mk.ukim.finki.autocare.model.PartLine;
 import mk.ukim.finki.autocare.model.User;
 import mk.ukim.finki.autocare.model.Vehicle;
 import mk.ukim.finki.autocare.model.WorkOrder;
@@ -16,6 +17,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -58,7 +60,7 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
         this.today = LocalDate.now(this.clock);
     }
 
-    /** An unassigned work order for the car's owner; the car came in an hour ago. */
+    /** An unassigned work order for the car's owner, or the admin's if completed; the car came in an hour ago. */
     WorkOrder workOrder(Vehicle vehicle, WorkOrderStatus status) {
         return workOrder(vehicle, status, null);
     }
@@ -114,17 +116,42 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
         return booking;
     }
 
-    /** The work order after one more move at this time, with its log line. Completing also fills in "work done". */
+    /**
+     * The work order after one more move at this time, with its log line. Completing needs "work done" and a mechanic,
+     * as in the app: it fills in the first, and an unassigned one is the admin's work.
+     */
     WorkOrder moved(WorkOrder workOrder, WorkOrderStatus to, Instant at) {
         logLine(workOrder, workOrder.getStatus(), to, at);
         workOrder.setStatus(to);
         if (to == WorkOrderStatus.COMPLETED) {
             workOrder.setWorkDone("Сменети плочки");
+            if (workOrder.getMechanic() == null) {
+                workOrder.setMechanic(adminUser());
+            }
             if (workOrder.getCompletedAt() == null) {
                 workOrder.setCompletedAt(at);
             }
         }
         return this.workOrderRepository.save(workOrder);
+    }
+
+    /** The booked car comes at this moment, and each later step is a minute after the one before. */
+    WorkOrder arrivedAndThen(WorkOrder booking, Instant arrivedAt, WorkOrderStatus... steps) {
+        WorkOrder job = moved(booking, WorkOrderStatus.OPEN, arrivedAt);
+        for (int step = 0; step < steps.length; step++) {
+            job = moved(job, steps[step], arrivedAt.plus(step + 1, ChronoUnit.MINUTES));
+        }
+        return job;
+    }
+
+    /** A finished job of this person, whose car came in an hour before it was completed. */
+    WorkOrder completed(Vehicle vehicle, User mechanic, Instant completedAt) {
+        return moved(workOrder(vehicle, WorkOrderStatus.IN_PROGRESS, mechanic, completedAt.minus(1, ChronoUnit.HOURS)),
+                WorkOrderStatus.COMPLETED, completedAt);
+    }
+
+    void usedPart(WorkOrder workOrder, String name, String quantity) {
+        this.partLineRepository.save(new PartLine(workOrder, name, new BigDecimal(quantity)));
     }
 
     private void logLine(WorkOrder workOrder, WorkOrderStatus from, WorkOrderStatus to, Instant at) {
@@ -165,8 +192,8 @@ abstract class WorkOrderApiTestSupport extends RecordsApiTestSupport {
     }
 
     /**
-     * This many days from today in the shop, at this hour; a negative number is in the past. Not for today, because
-     * whether that time has passed depends on when the tests run.
+     * This many days from today in the shop, at this hour; a negative number is in the past. For today only where it
+     * doesn't matter whether that time has passed, because that depends on when the tests run.
      */
     LocalDateTime inDays(int days, int hour) {
         return this.today.plusDays(days).atTime(hour, 0);
