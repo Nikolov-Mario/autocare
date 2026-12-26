@@ -9,8 +9,10 @@ import mk.ukim.finki.autocare.model.WorkOrderStatusChange;
 import mk.ukim.finki.autocare.model.enumerations.WorkOrderStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -22,7 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
+public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, JpaSpecificationExecutor<WorkOrder> {
 
     /**
      * The work order, locked until the transaction ends. Anyone else who wants to change it waits here and then
@@ -199,6 +201,14 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     @EntityGraph(attributePaths = {"customer", "mechanic"})
     @Query("select w from WorkOrder w where w.vehicle = :vehicle and w.status = COMPLETED")
     Page<WorkOrder> findCompletedByVehicle(Vehicle vehicle, Pageable pageable);
+
+    /**
+     * The work orders that meet these conditions, each with its vehicle, customer and mechanic. The page gives the
+     * order.
+     */
+    @Override
+    @EntityGraph(attributePaths = {"vehicle.make", "customer", "mechanic"})
+    Page<WorkOrder> findAll(Specification<WorkOrder> conditions, Pageable pageable);
 
     /** How many work orders have each of these statuses. A status that none has is left out. */
     @Query("""

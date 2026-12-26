@@ -14,7 +14,6 @@ import mk.ukim.finki.autocare.model.exceptions.CustomerInactiveException;
 import mk.ukim.finki.autocare.model.exceptions.CustomerNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.MakeNotFoundException;
 import mk.ukim.finki.autocare.model.exceptions.PlateAlreadyExistsException;
-import mk.ukim.finki.autocare.model.exceptions.SortNotSupportedException;
 import mk.ukim.finki.autocare.model.exceptions.UnfinishedWork;
 import mk.ukim.finki.autocare.model.exceptions.VehicleHasUnfinishedWorkException;
 import mk.ukim.finki.autocare.model.exceptions.VehicleInUseException;
@@ -30,7 +29,6 @@ import mk.ukim.finki.autocare.repository.WorkOrderRepository;
 import mk.ukim.finki.autocare.repository.WorkOrderRepository.WorkOrderCount;
 import mk.ukim.finki.autocare.service.VehicleService;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -38,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Year;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,7 +48,10 @@ public class VehicleServiceImpl implements VehicleService {
     /** The oldest year a vehicle may have; the newest is next year. */
     static final int MIN_YEAR = 1950;
 
-    /** The fields the list can be sorted by, and the properties each one sorts on. */
+    /**
+     * The fields the list can be sorted by, and the properties each one sorts on. Sorting by owner means by the owner's
+     * last name, then first name.
+     */
     private static final Map<String, List<String>> SORT_FIELDS = Map.of(
             "plate", List.of("plateKey"),
             "make", List.of("make.name"),
@@ -59,10 +59,10 @@ public class VehicleServiceImpl implements VehicleService {
             "year", List.of("year"),
             "owner", List.of("owner.lastName", "owner.firstName"));
 
-    /** The default order, by plate without spaces and dashes, also added after a chosen field. */
-    private static final List<String> DEFAULT_ORDER = List.of("plateKey", "id");
-
-    /** The one order of the plate lookup and of the vehicles for a work order: by plate without spaces and dashes. */
+    /**
+     * By plate without spaces and dashes: the vehicles list's default order, and the one order of the plate lookup and
+     * of the vehicles for a work order.
+     */
     private static final Sort PLATE_ORDER = Sort.by("plateKey", "id");
 
     private final VehicleRepository vehicleRepository;
@@ -84,7 +84,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional(readOnly = true)
     public Page<VehicleResponse> findAll(String search, boolean includeInactive, Pageable pageable) {
-        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), order(pageable.getSort()));
+        Pageable ordered = ChosenOrder.page(pageable, SORT_FIELDS, PLATE_ORDER);
         String text = search == null ? "" : collapseSpaces(search);
         Page<Vehicle> vehicles = this.vehicleRepository.search(LikePatterns.contains(PlateRules.searchKey(text)),
                 LikePatterns.contains(text), includeInactive, ordered);
@@ -265,27 +265,6 @@ public class VehicleServiceImpl implements VehicleService {
         if (year < MIN_YEAR || year > nextYear) {
             throw new YearOutOfRangeException(MIN_YEAR, nextYear);
         }
-    }
-
-    /**
-     * The requested order, refused if it uses a field the list doesn't offer, followed by the default order.
-     * Sorting by owner means by the owner's last name, then first name.
-     */
-    private static Sort order(Sort requested) {
-        List<Sort.Order> orders = new ArrayList<>();
-        for (Sort.Order order : requested) {
-            List<String> properties = SORT_FIELDS.get(order.getProperty());
-            if (properties == null) {
-                throw new SortNotSupportedException(order.getProperty());
-            }
-            properties.forEach(property -> orders.add(new Sort.Order(order.getDirection(), property)));
-        }
-        for (String property : DEFAULT_ORDER) {
-            if (orders.stream().noneMatch(order -> order.getProperty().equals(property))) {
-                orders.add(Sort.Order.asc(property));
-            }
-        }
-        return Sort.by(orders);
     }
 
     /** "  Golf   Variant " → "Golf Variant" */

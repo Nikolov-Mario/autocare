@@ -64,7 +64,7 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/vehicles/lookup", "/api/vehicles/lookup/*/history")
                         .hasAnyRole("ADMIN", "MECHANIC")
                         .requestMatchers("/api/users/**", "/api/customers/**", "/api/vehicles/**",
-                                "/api/dashboard/**", "/api/profile/security-questions")
+                                "/api/dashboard/**", "/api/history/**", "/api/profile/security-questions")
                         .hasRole("ADMIN")
                         // The make list is read by everyone; adding, renaming and deleting makes is admin-only.
                         .requestMatchers(HttpMethod.GET, "/api/makes").authenticated()

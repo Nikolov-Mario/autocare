@@ -3,6 +3,8 @@ package mk.ukim.finki.autocare.service.impl;
 /** The LIKE patterns the lists are searched with. {@code !} is the escape character, so the queries have to name it. */
 final class LikePatterns {
 
+    static final char ESCAPE = '!';
+
     private LikePatterns() {
     }
 

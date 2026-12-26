@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
+import mk.ukim.finki.autocare.model.dto.StaffResponse;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import mk.ukim.finki.autocare.service.UserService;
@@ -48,6 +49,15 @@ public class UserRestController {
     @GetMapping("/assignable")
     public List<MechanicResponse> findAssignable() {
         return this.userService.findAssignable();
+    }
+
+    /**
+     * {@code GET /api/users/staff}: everyone with an account, for the service history's mechanic filter. One list, the
+     * admin first, then the active mechanics by name, then the deactivated ones.
+     */
+    @GetMapping("/staff")
+    public List<StaffResponse> findStaff() {
+        return this.userService.findStaff();
     }
 
     @PostMapping("/add")

@@ -6,6 +6,7 @@ import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
+import mk.ukim.finki.autocare.model.dto.StaffResponse;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import mk.ukim.finki.autocare.model.enumerations.Role;
@@ -84,6 +85,13 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<MechanicResponse> findAssignable() {
         return this.userRepository.findByActiveTrue(LIST_ORDER).stream().map(MechanicResponse::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StaffResponse> findStaff() {
+        Sort activeFirst = Sort.by(Sort.Direction.DESC, "active").and(LIST_ORDER);
+        return this.userRepository.findAll(activeFirst).stream().map(StaffResponse::from).toList();
     }
 
     @Override

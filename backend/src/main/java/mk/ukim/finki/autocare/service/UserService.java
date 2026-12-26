@@ -6,6 +6,7 @@ import mk.ukim.finki.autocare.model.dto.MechanicResponse;
 import mk.ukim.finki.autocare.model.dto.NewMechanicDto;
 import mk.ukim.finki.autocare.model.dto.NewPasswordDto;
 import mk.ukim.finki.autocare.model.dto.PasswordChangeDto;
+import mk.ukim.finki.autocare.model.dto.StaffResponse;
 import mk.ukim.finki.autocare.model.dto.UserDto;
 import mk.ukim.finki.autocare.model.dto.UserResponse;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,12 @@ public interface UserService extends UserDetailsService {
 
     /** Who a work order can be assigned to: the active mechanics and the admin, in the same order. Not paginated. */
     List<MechanicResponse> findAssignable();
+
+    /**
+     * Everyone with an account, for finding the work they did: the admin first, then the active mechanics by name, then
+     * the deactivated ones. Not paginated.
+     */
+    List<StaffResponse> findStaff();
 
     UserResponse addMechanic(NewMechanicDto dto);
 
