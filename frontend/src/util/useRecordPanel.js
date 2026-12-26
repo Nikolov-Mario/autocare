@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 /** The address of a customer's side panel, over the customers list. */
 export const customerPanelPath = (id) => `/customers?customer=${id}`
 
-/** The address of a vehicle's side panel, over the vehicles list. */
+/** The address of a vehicle's side panel, over the vehicles list or, for a mechanic, the plate lookup. */
 export const vehiclePanelPath = (id) => `/vehicles?vehicle=${id}`
 
 /**

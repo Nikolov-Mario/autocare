@@ -41,6 +41,9 @@ public interface VehicleService {
      */
     Page<VehicleLookupResponse> lookup(String plate, boolean includeInactive, Pageable pageable);
 
+    /** One vehicle as the plate lookup shows it, without its owner and notes. Deactivated ones included. */
+    VehicleLookupResponse lookupById(Long id);
+
     /**
      * The vehicles a work order can be opened for: the active ones with an active owner. A car that's already in the
      * shop is there too, marked.

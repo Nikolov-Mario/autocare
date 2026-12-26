@@ -29,7 +29,7 @@ export function shopToday() {
 /** Whether a text is a day that exists, like "2026-12-28". */
 export function isDay(text) {
   const date = new Date(`${text}T00:00:00Z`)
-  return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+  return /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
 }
 
 export function addDays(day, count) {

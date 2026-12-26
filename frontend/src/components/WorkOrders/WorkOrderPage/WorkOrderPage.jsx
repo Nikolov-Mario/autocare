@@ -17,6 +17,7 @@ import StickyMessage from '@/components/Common/StickyMessage/StickyMessage'
 import { PAGES } from '@/components/Layout/menu'
 import BookingForm from '@/components/WorkOrders/BookingForm/BookingForm'
 import MechanicSelect from '@/components/WorkOrders/MechanicSelect/MechanicSelect'
+import PartList from '@/components/WorkOrders/PartList/PartList'
 import PartsEditor from '@/components/WorkOrders/PartsEditor/PartsEditor'
 import Plate from '@/components/WorkOrders/Plate/Plate'
 import StatusBadge from '@/components/WorkOrders/StatusBadge/StatusBadge'
@@ -67,7 +68,7 @@ export default function WorkOrderPage() {
   )
 }
 
-/** Back to the calendar or the board the user came from, as it was; from a copied link, to the board itself. */
+/** Back to the page the user came from, as it was; from a copied link, to the board. */
 function BackLink() {
   const { user } = useAuth()
   const location = useLocation()
@@ -454,11 +455,10 @@ function WorkOrder({ id }) {
                 )}
               </FormField>
             )}
-            {isAdmin && (
-              <Link to={vehiclePanelPath(vehicle.id)} className="justify-self-start text-primary hover:underline">
-                Отвори го возилото
-              </Link>
-            )}
+            {/* The car's service history is there too. */}
+            <Link to={vehiclePanelPath(vehicle.id)} className="justify-self-start text-primary hover:underline">
+              Отвори го возилото
+            </Link>
           </CardContent>
         </Card>
 
@@ -604,18 +604,5 @@ function MileageField({ value, lastRecorded, error, onChange }) {
         )}
       </div>
     </div>
-  )
-}
-
-function PartList({ parts }) {
-  return (
-    <ul className="grid gap-1">
-      {parts.map((part) => (
-        <li key={part.id} className="flex justify-between gap-4">
-          <span className="wrap-anywhere">{part.name}</span>
-          <span className="tabular-nums">{shopForm.formatQuantity(part.quantity)}</span>
-        </li>
-      ))}
-    </ul>
   )
 }

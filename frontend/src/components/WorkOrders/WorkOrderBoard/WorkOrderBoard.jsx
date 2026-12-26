@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Plus, RotateCw, UserRound } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { useCallback, useState } from 'react'
+import { Plus, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
@@ -8,6 +7,7 @@ import PlateWarning from '@/components/Common/PlateWarning/PlateWarning'
 import SearchInput from '@/components/Common/SearchInput/SearchInput'
 import StickyMessage from '@/components/Common/StickyMessage/StickyMessage'
 import KanbanBoard from '@/components/WorkOrders/KanbanBoard/KanbanBoard'
+import MechanicName from '@/components/WorkOrders/MechanicName/MechanicName'
 import MoveRefusal from '@/components/WorkOrders/MoveRefusal/MoveRefusal'
 import NewWalkInDialog from '@/components/WorkOrders/NewWalkInDialog/NewWalkInDialog'
 import workOrderRepository from '@/repository/workOrderRepository'
@@ -15,8 +15,7 @@ import { hasCyrillic } from '@/util/format'
 import { useAddressParam } from '@/util/useAddressParam'
 import { useAssignablePeople } from '@/util/useAssignablePeople'
 import { useBoard } from '@/util/useBoard'
-
-const SEARCH_DELAY_MS = 300
+import { useSearchText } from '@/util/useSearchText'
 
 // The filter's two values that aren't a person's id. Only the second one is in the address.
 const EVERYONE = 'all'
@@ -28,7 +27,7 @@ export default function WorkOrderBoard() {
   // "?mechanic=2&plate=sk12", or "?mechanic=none" for the ones without a mechanic.
   const [mechanic, setMechanic] = useAddressParam('mechanic')
   const [plate, setPlate] = useAddressParam('plate')
-  const [search, setSearch] = usePlateSearch(plate, setPlate)
+  const [search, setSearch] = useSearchText(plate, setPlate)
 
   const find = useCallback(
     () =>
@@ -133,7 +132,7 @@ export default function WorkOrderBoard() {
             setNotice('')
             board.move(card, status)
           }}
-          renderPerson={(card) => <Mechanic mechanic={card.mechanic} />}
+          renderPerson={(card) => <MechanicName mechanic={card.mechanic} />}
         />
       ) : (
         <p className="text-muted-foreground">Се вчитува…</p>
@@ -142,43 +141,4 @@ export default function WorkOrderBoard() {
       <NewWalkInDialog open={adding} onClose={() => setAdding(false)} onSaved={handleAdded} />
     </section>
   )
-}
-
-function Mechanic({ mechanic }) {
-  if (!mechanic) {
-    return (
-      <Badge variant="outline" className="border-dashed border-foreground/50">
-        Недоделен
-      </Badge>
-    )
-  }
-  return (
-    <span className="flex items-center gap-1.5 text-xs">
-      <UserRound aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="wrap-anywhere">{mechanic.name}</span>
-    </span>
-  )
-}
-
-/** The text in the search box. It goes in the address once typing stops, and follows it when that changes. */
-function usePlateSearch(plate, setPlate) {
-  const [search, setSearch] = useState(plate)
-  const [followed, setFollowed] = useState(plate)
-
-  if (plate !== followed) {
-    setFollowed(plate)
-    if (plate !== search.trim()) {
-      setSearch(plate)
-    }
-  }
-
-  useEffect(() => {
-    if (search.trim() === plate) {
-      return undefined
-    }
-    const timer = setTimeout(() => setPlate(search.trim()), SEARCH_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [search, plate, setPlate])
-
-  return [search, setSearch]
 }

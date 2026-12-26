@@ -27,9 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The admin's vehicles screen: the shop's vehicles with their owners. Admin only; every response here carries
- * owner or customer fields, so none of it is for mechanics. The exceptions are the plate lookup and the service
- * history opened from it, which have no such fields: their own {@code @PreAuthorize} replaces the class's, and their
- * own URL rule in {@code WebSecurityConfig} comes before the admin-only one.
+ * owner or customer fields, so none of it is for mechanics. The exceptions are the plate lookup, and the vehicle and
+ * the service history opened from it, which have no such fields: their own {@code @PreAuthorize} replaces the class's,
+ * and their own URL rule in {@code WebSecurityConfig} comes before the admin-only one.
  */
 @RestController
 @RequestMapping("/api/vehicles")
@@ -69,6 +69,13 @@ public class VehicleRestController {
                                                     @RequestParam(defaultValue = "false") boolean includeInactive,
                                                     @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(this.vehicleService.lookup(plate, includeInactive, pageable));
+    }
+
+    /** One vehicle of the plate lookup, with the same fields, for mechanics too. Deactivated ones included. */
+    @GetMapping("/lookup/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MECHANIC')")
+    public VehicleLookupResponse lookupById(@PathVariable Long id) {
+        return this.vehicleService.lookupById(id);
     }
 
     /**

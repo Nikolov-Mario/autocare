@@ -103,6 +103,11 @@ export function formatMileage(mileage) {
   return `${String(mileage).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0km`
 }
 
+/** "1,5", a part's quantity */
+export function formatQuantity(quantity) {
+  return String(quantity).replace('.', ',')
+}
+
 /** Whether a plate search has Cyrillic letters, which never match a plate. */
 export function hasCyrillic(text) {
   return /\p{Script=Cyrillic}/u.test(text)

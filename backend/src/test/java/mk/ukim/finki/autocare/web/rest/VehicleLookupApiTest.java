@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * The plate lookup, {@code GET /api/vehicles/lookup}: the admin and mechanics get the same answer, without owner
  * fields or notes; part of the plate, ignoring spaces, dashes and case; active vehicles unless asked for the inactive
- * ones; 20 per page, always by plate.
+ * ones; 20 per page, always by plate. One vehicle of it, {@code GET /api/vehicles/lookup/{id}}, has the same fields.
  * <p>
  * Phones in this class start with 077; plates are SK 1234 AB, BT 5555 CD, and plates starting with L.
  */
@@ -183,6 +183,40 @@ class VehicleLookupApiTest extends RecordsApiTestSupport {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("SORT_NOT_SUPPORTED"));
         }
+    }
+
+    @Test
+    void oneVehicle_isTheSameAsInTheResults_forTheAdminAndAMechanic() throws Exception {
+        Map<String, Object> inTheResults = read(lookup(this.mechanic, "SK 1234 AB"), "$.content[0]");
+
+        for (MockHttpSession session : List.of(this.mechanic, this.admin)) {
+            ResultActions result = lookupOne(session, this.golf.getId()).andExpect(status().isOk());
+
+            Map<String, Object> vehicle = read(result, "$");
+            assertThat(vehicle).isEqualTo(inTheResults);
+            assertThat(body(result)).doesNotContain("Ана", "Лукаповска", "+38977100001", "попуст");
+        }
+    }
+
+    @Test
+    void oneVehicle_canBeDeactivated_andIsMarked() throws Exception {
+        Vehicle corsa = inactiveVehicle("LDE 8080", "Opel", "Corsa", 2004, this.ana);
+
+        lookupOne(this.mechanic, corsa.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plate").value("LDE 8080"))
+                .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
+    void aVehicleThatDoesNotExist_isNotFound() throws Exception {
+        lookupOne(this.mechanic, 999_999L)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("VEHICLE_NOT_FOUND"));
+    }
+
+    private ResultActions lookupOne(MockHttpSession session, Long id) throws Exception {
+        return this.mockMvc.perform(get("/api/vehicles/lookup/" + id).session(session));
     }
 
     private ResultActions lookup(MockHttpSession session, String plate) throws Exception {

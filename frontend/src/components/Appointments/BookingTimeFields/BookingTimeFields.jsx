@@ -1,7 +1,7 @@
 import DatePicker from '@/components/Common/DatePicker/DatePicker'
 import FormField from '@/components/Common/FormField/FormField'
 import { Input } from '@/components/ui/input'
-import { readTime } from '@/util/dates'
+import { readTime, shopToday } from '@/util/dates'
 
 /**
  * When a car is dropped off: a day and a 24-hour time, in one row.
@@ -31,7 +31,12 @@ export default function BookingTimeFields({ idPrefix, date, time, errors, onChan
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-3">
         <FormField id={`${idPrefix}-date`} label="Датум" error={errors.date}>
           {(fieldProps) => (
-            <DatePicker value={date} onChange={(value) => onChange('date', value)} {...together(fieldProps)} />
+            <DatePicker
+              value={date}
+              onChange={(value) => onChange('date', value)}
+              min={shopToday()}
+              {...together(fieldProps)}
+            />
           )}
         </FormField>
         <FormField id={`${idPrefix}-time`} label="Време" error={errors.time}>

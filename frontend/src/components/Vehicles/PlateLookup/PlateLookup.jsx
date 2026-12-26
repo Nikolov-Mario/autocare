@@ -5,15 +5,21 @@ import InactiveSwitch from '@/components/Common/InactiveSwitch/InactiveSwitch'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
 import PlateWarning from '@/components/Common/PlateWarning/PlateWarning'
 import SearchInput from '@/components/Common/SearchInput/SearchInput'
+import LookupPanel from '@/components/Vehicles/LookupPanel/LookupPanel'
 import { FUEL_TYPE_LABELS } from '@/constants/labels'
 import vehicleRepository from '@/repository/vehicleRepository'
 import { hasCyrillic, vehicleName } from '@/util/format'
 import { usePagedList } from '@/util/usePagedList'
+import { useRecordPanel } from '@/util/useRecordPanel'
 import { cn } from '@/lib/utils'
 
-/** A mechanic's vehicles screen: finds vehicles by plate. It never shows the owner or the admin's notes. */
+/**
+ * A mechanic's vehicles screen: finds vehicles by plate, and opens one with its service history in a side panel. It
+ * never shows the owner or the admin's notes.
+ */
 export default function PlateLookup() {
   const list = usePagedList(vehicleRepository.lookup)
+  const panel = useRecordPanel('vehicle')
   // Spaces and dashes alone search for nothing, as on the server.
   const searching = /[^\s-]/.test(list.searched)
   const records = searching ? list.records : []
@@ -59,7 +65,7 @@ export default function PlateLookup() {
           </TableHeader>
           <TableBody aria-busy={list.loading}>
             {records.map((vehicle) => (
-              <LookupRow key={vehicle.id} vehicle={vehicle} />
+              <LookupRow key={vehicle.id} vehicle={vehicle} onOpen={panel.open} />
             ))}
             {records.length === 0 && (
               <TableRow className="hover:bg-transparent">
@@ -74,18 +80,29 @@ export default function PlateLookup() {
       </div>
 
       {searching && <ListPagination page={list.page} disabled={list.loading} onPageChange={list.setPage} />}
+
+      <LookupPanel id={panel.id} onClose={panel.close} />
     </section>
   )
 }
 
-function LookupRow({ vehicle }) {
+function LookupRow({ vehicle, onOpen }) {
   const fuelType = FUEL_TYPE_LABELS[vehicle.fuelType]
 
   return (
-    <TableRow className={cn(!vehicle.active && 'text-muted-foreground')}>
+    <TableRow
+      onClick={() => onOpen(vehicle.id)}
+      className={cn('cursor-pointer', !vehicle.active && 'text-muted-foreground')}
+    >
       <TableCell className="px-4 whitespace-normal">
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          <span className="font-medium whitespace-nowrap">{vehicle.plate}</span>
+          {/* A click anywhere in the row opens the panel; the button makes that reachable with the keyboard. */}
+          <button
+            type="button"
+            className="cursor-pointer rounded-sm font-medium whitespace-nowrap outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {vehicle.plate}
+          </button>
           {!vehicle.active && <Badge variant="outline">Неактивно</Badge>}
         </div>
         <div className="text-xs wrap-anywhere text-muted-foreground sm:hidden">

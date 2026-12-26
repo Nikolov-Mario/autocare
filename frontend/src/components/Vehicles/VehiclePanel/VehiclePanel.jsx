@@ -6,13 +6,17 @@ import { SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import DetailList from '@/components/Common/DetailList/DetailList'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import RecordPanel from '@/components/Common/RecordPanel/RecordPanel'
-import { FUEL_TYPE_LABELS } from '@/constants/labels'
+import VehicleHistory from '@/components/Vehicles/VehicleHistory/VehicleHistory'
+import { vehicleFields } from '@/components/Vehicles/vehicleFields'
 import vehicleRepository from '@/repository/vehicleRepository'
 import { formatPhone, fullName } from '@/util/format'
 import { useRecord } from '@/util/useRecord'
 import { customerPanelPath } from '@/util/useRecordPanel'
 
-/** A vehicle's detail in a side panel, for the admin: its fields, its owner, and what can be done with it. */
+/**
+ * A vehicle's detail in a side panel, for the admin: its fields, its owner, its service history, and what can be done
+ * with it.
+ */
 export default function VehiclePanel({ id, onClose, ...detailProps }) {
   return (
     <RecordPanel id={id} onClose={onClose}>
@@ -65,11 +69,7 @@ function VehicleDetail({ id, version, message, onEdit, onChangeOwner, onDeactiva
 
           <DetailList
             items={[
-              { label: 'Марка', value: vehicle.make },
-              { label: 'Модел', value: vehicle.model },
-              { label: 'Година', value: vehicle.year },
-              { label: 'Гориво', value: FUEL_TYPE_LABELS[vehicle.fuelType] },
-              { label: 'Број на шасија', value: vehicle.vin },
+              ...vehicleFields(vehicle),
               { label: 'Забелешки', value: vehicle.notes },
             ]}
           />
@@ -98,6 +98,8 @@ function VehicleDetail({ id, version, message, onEdit, onChangeOwner, onDeactiva
               <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             </Link>
           </section>
+
+          <VehicleHistory vehicleId={vehicle.id} find={vehicleRepository.findHistory} forAdmin />
         </>
       )}
     </>

@@ -1,3 +1,5 @@
+import { formatQuantity } from '@/util/format'
+
 // The work order's form: work done, parts, mileage and notes, all as typed text, and what the API gets from it.
 
 let newParts = 0
@@ -21,10 +23,6 @@ export function toForm(workOrder) {
       quantity: formatQuantity(part.quantity),
     })),
   }
-}
-
-export function formatQuantity(quantity) {
-  return String(quantity).replace('.', ',')
 }
 
 /** The typed mileage as a number, null when it's empty, or undefined when it isn't a whole number. */

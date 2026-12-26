@@ -88,11 +88,13 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
     }
 
     @Test
-    void aMechanic_getsTheLookup() throws Exception {
-        MvcResult result = perform(get("/api/vehicles/lookup").param("plate", "ac100"), this.mechanic);
-
-        assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(result)).contains("AC 100 TS");
+    void aMechanic_getsTheLookup_andOneVehicleOfIt() throws Exception {
+        for (MvcResult result : List.of(
+                perform(get("/api/vehicles/lookup").param("plate", "ac100"), this.mechanic),
+                perform(get("/api/vehicles/lookup/" + this.car.getId()), this.mechanic))) {
+            assertThat(result.getResponse().getStatus()).as(describe(result)).isEqualTo(200);
+            assertThat(body(result)).as(describe(result)).contains("AC 100 TS");
+        }
     }
 
     /** The phase's "done when": a mechanic's responses never contain owner fields. */
@@ -102,6 +104,7 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
         results.add(perform(get("/api/vehicles/lookup").param("plate", "AC 10"), this.mechanic));
         results.add(perform(get("/api/vehicles/lookup").param("plate", "ac-101-ts").param("includeInactive", "true"),
                 this.mechanic));
+        results.add(perform(get("/api/vehicles/lookup/" + this.car.getId()), this.mechanic));
         results.add(perform(get("/api/vehicles/lookup").param("plate", ""), this.mechanic));
         results.add(perform(get("/api/makes"), this.mechanic));
         results.add(perform(get("/api/auth/me"), this.mechanic));
@@ -111,6 +114,7 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
         // The lookups did find the cars, so the check below looks at real answers.
         assertThat(body(results.get(0))).contains("AC 100 TS").doesNotContain("AC 101 TS");
         assertThat(body(results.get(1))).contains("AC 101 TS");
+        assertThat(body(results.get(2))).contains("AC 100 TS");
         for (MvcResult result : results) {
             String body = body(result);
             assertThat(body).as(describe(result)).doesNotContain(OWNER_DETAILS).doesNotContain(OWNER_KEYS);
@@ -132,6 +136,7 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
         results.addAll(customersCalls(null));
         results.addAll(vehiclesCallsOtherThanTheLookup(null));
         results.add(perform(get("/api/vehicles/lookup").param("plate", "ac100"), null));
+        results.add(perform(get("/api/vehicles/lookup/" + this.car.getId()), null));
         results.add(perform(get("/api/makes"), null));
 
         for (MvcResult result : results) {
@@ -149,6 +154,7 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
                     perform(get("/api/customers"), admin),
                     perform(get("/api/vehicles"), admin),
                     perform(get("/api/vehicles/lookup").param("plate", "ac100"), admin),
+                    perform(get("/api/vehicles/lookup/" + this.car.getId()), admin),
                     perform(get("/api/makes"), admin));
 
             for (MvcResult result : results) {
@@ -192,7 +198,7 @@ class RecordsAccessApiTest extends RecordsApiTestSupport {
                 perform(withJson(post("/api/vehicles/" + this.oldCar.getId() + "/reactivate"), ""), session),
                 perform(withJson(post("/api/vehicles/lookup"), ""), session),
                 perform(get("/api/vehicles/lookup/").param("plate", "ac100"), session),
-                perform(get("/api/vehicles/lookup/" + id), session));
+                perform(withJson(post("/api/vehicles/lookup/" + id), ""), session));
     }
 
     private MvcResult perform(MockHttpServletRequestBuilder request, MockHttpSession session) throws Exception {

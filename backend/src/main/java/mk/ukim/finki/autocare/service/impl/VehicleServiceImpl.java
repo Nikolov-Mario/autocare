@@ -111,6 +111,12 @@ public class VehicleServiceImpl implements VehicleService {
 
     @Override
     @Transactional(readOnly = true)
+    public VehicleLookupResponse lookupById(Long id) {
+        return VehicleLookupResponse.from(getVehicle(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<VehicleChoiceResponse> findForWorkOrder(String search, Pageable pageable) {
         Pageable ordered = FixedOrder.page(pageable, PLATE_ORDER);
         String text = search == null ? "" : collapseSpaces(search);
