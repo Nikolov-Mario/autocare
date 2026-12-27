@@ -1,7 +1,9 @@
 // The headings of the grouped lists. A heading is {title, detail}, with `detail` only where there is one. It has to
 // follow the order the server sends the records in; otherwise the same heading would keep coming back.
 
-import { fullName } from '@/util/format'
+import { ROLES } from '@/auth/roles'
+import { monthName, shopDay, weekdayName } from '@/util/dates'
+import { formatDate, fullName } from '@/util/format'
 
 /** The records that follow each other under the same heading, together: [{id, title, detail, records}]. */
 export function groupRecords(records, headingOf) {
@@ -78,6 +80,34 @@ export function plateHeading({ plate }) {
   return town ? { title: town, detail: code } : { title: 'Други таблички' }
 }
 
+function capitalized(text) {
+  return text[0].toUpperCase() + text.slice(1)
+}
+
+/** "Декември 2026" for a moment in that month by the shop's clock. */
+function monthHeading(moment) {
+  const day = shopDay(moment)
+  return { title: capitalized(monthName(day)), detail: day.slice(0, 4) }
+}
+
+/** "Понеделник 28.12.2026" for "2026-12-28". */
+export function dayHeading(day) {
+  return { title: capitalized(weekdayName(day)), detail: formatDate(day) }
+}
+
+/** The day of a booking on the dashboard. */
+export function bookingHeading({ scheduledAt }) {
+  return dayHeading(scheduledAt.slice(0, 10))
+}
+
+export function userHeading({ role }) {
+  return { title: role === ROLES.ADMIN ? 'Администратор' : 'Механичари' }
+}
+
+export function makeHeading({ name }) {
+  return { title: firstLetter(name) }
+}
+
 function phoneKind(phone) {
   if (phone.startsWith('+3897')) return 'Мобилни'
   return phone.startsWith('+389') ? 'Фиксни' : 'Странски'
@@ -98,4 +128,13 @@ export const CUSTOMER_HEADINGS = {
   firstName: (customer) => ({ title: firstLetter(customer.firstName) }),
   phone: (customer) => ({ title: phoneKind(customer.phone) }),
   email: (customer) => ({ title: customer.email ? 'Со е-пошта' : 'Без е-пошта' }),
+}
+
+/** A completed job's heading, by the field the service history goes by. */
+export const HISTORY_HEADINGS = {
+  completedAt: (job) => monthHeading(job.completedAt),
+  plate: (job) => ({ title: job.plate, detail: `${job.make} ${job.model}` }),
+  make: (job) => ({ title: job.make }),
+  customer: (job) => ({ title: fullName(job.customer) }),
+  mechanic: (job) => ({ title: job.mechanic.name }),
 }

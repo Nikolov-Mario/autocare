@@ -7,6 +7,20 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 // Chrome has no Macedonian names of days and months, so Intl would show them in another language.
 const WEEKDAYS = ['недела', 'понеделник', 'вторник', 'среда', 'четврток', 'петок', 'сабота']
+const MONTHS = [
+  'јануари',
+  'февруари',
+  'март',
+  'април',
+  'мај',
+  'јуни',
+  'јули',
+  'август',
+  'септември',
+  'октомври',
+  'ноември',
+  'декември',
+]
 
 // sv-SE writes a date as "2026-12-28 09:00".
 const shopClock = new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, dateStyle: 'short', timeStyle: 'short' })
@@ -14,6 +28,11 @@ const shopClock = new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, dateSt
 /** A moment by the shop's clock: "2026-12-28T09:00". */
 export function toShopTime(date) {
   return shopClock.format(date).replace(' ', 'T')
+}
+
+/** The day of a moment from the API, by the shop's clock: "2026-12-29" for "2026-12-28T23:30:00Z". */
+export function shopDay(moment) {
+  return toShopTime(new Date(moment)).slice(0, 10)
 }
 
 /** Now, by the shop's clock. */
@@ -44,6 +63,11 @@ function weekdayOf(day) {
 /** "понеделник" */
 export function weekdayName(day) {
   return WEEKDAYS[weekdayOf(day)]
+}
+
+/** "декември" */
+export function monthName(day) {
+  return MONTHS[Number(day.slice(5, 7)) - 1]
 }
 
 /** The Monday of a day's week. */

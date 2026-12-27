@@ -1,25 +1,21 @@
 import { useEffect, useState } from 'react'
-import { EllipsisVertical, KeyRound, Pencil, Plus, Search, ShieldCheck, UserCheck, UserX } from 'lucide-react'
+import { KeyRound, Pencil, Plus, Search, UserCheck, UserX } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { ROLES } from '@/auth/roles'
-import { ROLE_LABELS } from '@/constants/labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
+import GroupedList from '@/components/Common/GroupedList/GroupedList'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
+import ListRow from '@/components/Common/ListRow/ListRow'
+import RowMenu from '@/components/Common/RowMenu/RowMenu'
 import DeactivateUserDialog from '@/components/Users/DeactivateUserDialog/DeactivateUserDialog'
 import PasswordResetDialog from '@/components/Users/PasswordResetDialog/PasswordResetDialog'
 import UserFormDialog from '@/components/Users/UserFormDialog/UserFormDialog'
 import userRepository from '@/repository/userRepository'
+import { userHeading } from '@/util/groups'
 import { cn } from '@/lib/utils'
 
 const SEARCH_DELAY_MS = 300
@@ -113,8 +109,6 @@ export default function UsersPage() {
     }
   }
 
-  const users = result?.content ?? []
-
   return (
     <section className="grid max-w-5xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -143,24 +137,13 @@ export default function UsersPage() {
       <FormMessage>{error}</FormMessage>
       <FormMessage kind="success">{notice}</FormMessage>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="px-4">Име</TableHead>
-              <TableHead className="hidden sm:table-cell">Корисничко име</TableHead>
-              {/* From md up the menu takes the left side, so the role column waits for lg. */}
-              <TableHead className="hidden lg:table-cell">Улога</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead className="w-12">
-                <span className="sr-only">Дејства</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody aria-busy={loading}>
-            {users.map((user) => (
-              <UserRow
-                key={user.id}
+      <GroupedList records={result?.content ?? []} headingOf={userHeading} loading={loading}>
+        {(user) => (
+          <UserRow
+            key={user.id}
+            user={user}
+            menu={
+              <UserMenu
                 user={user}
                 onEdit={openEdit}
                 onResetPassword={(target) => {
@@ -173,17 +156,10 @@ export default function UsersPage() {
                 }}
                 onReactivate={handleReactivate}
               />
-            ))}
-            {users.length === 0 && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="py-10 text-muted-foreground">
-                  {loading ? 'Се вчитува…' : 'Нема записи'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+            }
+          />
+        )}
+      </GroupedList>
 
       <ListPagination
         page={result?.page}
@@ -206,69 +182,52 @@ export default function UsersPage() {
   )
 }
 
-function UserRow({ user, onEdit, onResetPassword, onDeactivate, onReactivate }) {
-  const isAdmin = user.role === ROLES.ADMIN
-
+function UserRow({ user, menu }) {
   return (
-    <TableRow className={cn(!user.active && 'text-muted-foreground')}>
-      <TableCell className="px-4 whitespace-normal">
-        <div className="flex items-center justify-center gap-1.5 font-medium">
-          {user.name}
-          {isAdmin && (
-            <span className="lg:hidden">
-              <ShieldCheck aria-hidden="true" className="size-4 text-primary" />
-              <span className="sr-only">{ROLE_LABELS[user.role]}</span>
-            </span>
-          )}
-        </div>
-        <div className="text-xs text-muted-foreground sm:hidden">{user.username}</div>
-      </TableCell>
-      <TableCell className="hidden sm:table-cell">{user.username}</TableCell>
-      <TableCell className="hidden lg:table-cell">
-        <span className="inline-flex items-center gap-1.5">
-          {isAdmin && <ShieldCheck aria-hidden="true" className="size-4 text-primary" />}
-          {ROLE_LABELS[user.role]}
-        </span>
-      </TableCell>
-      <TableCell>
-        {user.active ? <Badge variant="secondary">Активен</Badge> : <Badge variant="outline">Неактивен</Badge>}
-      </TableCell>
-      <TableCell>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm">
-              <EllipsisVertical aria-hidden="true" />
-              <span className="sr-only">Дејства за {user.name}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem onSelect={() => onEdit(user)}>
-              <Pencil aria-hidden="true" />
-              Уреди
+    <ListRow
+      menu={menu}
+      className={cn(
+        'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5.5rem]',
+        !user.active && 'text-muted-foreground',
+      )}
+    >
+      {/* On phones the username is under the name; from sm it has a column of its own. */}
+      <div className="sm:contents">
+        <div className="font-medium wrap-anywhere">{user.name}</div>
+        <div className="wrap-anywhere text-muted-foreground max-sm:text-xs">{user.username}</div>
+      </div>
+      <Badge variant={user.active ? 'secondary' : 'outline'}>{user.active ? 'Активен' : 'Неактивен'}</Badge>
+    </ListRow>
+  )
+}
+
+function UserMenu({ user, onEdit, onResetPassword, onDeactivate, onReactivate }) {
+  return (
+    <RowMenu name={user.name}>
+      <DropdownMenuItem onSelect={() => onEdit(user)}>
+        <Pencil aria-hidden="true" />
+        Уреди
+      </DropdownMenuItem>
+      {user.role !== ROLES.ADMIN && (
+        <>
+          <DropdownMenuItem onSelect={() => onResetPassword(user)}>
+            <KeyRound aria-hidden="true" />
+            Нова лозинка
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {user.active ? (
+            <DropdownMenuItem variant="destructive" onSelect={() => onDeactivate(user)}>
+              <UserX aria-hidden="true" />
+              Деактивирај
             </DropdownMenuItem>
-            {!isAdmin && (
-              <>
-                <DropdownMenuItem onSelect={() => onResetPassword(user)}>
-                  <KeyRound aria-hidden="true" />
-                  Нова лозинка
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {user.active ? (
-                  <DropdownMenuItem variant="destructive" onSelect={() => onDeactivate(user)}>
-                    <UserX aria-hidden="true" />
-                    Деактивирај
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem onSelect={() => onReactivate(user)}>
-                    <UserCheck aria-hidden="true" />
-                    Реактивирај
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
+          ) : (
+            <DropdownMenuItem onSelect={() => onReactivate(user)}>
+              <UserCheck aria-hidden="true" />
+              Реактивирај
+            </DropdownMenuItem>
+          )}
+        </>
+      )}
+    </RowMenu>
   )
 }

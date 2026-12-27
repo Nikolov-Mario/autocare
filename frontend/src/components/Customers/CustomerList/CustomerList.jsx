@@ -14,7 +14,7 @@ import SortSelect from '@/components/Common/SortSelect/SortSelect'
 import RecordPanels from '@/components/Records/RecordPanels/RecordPanels'
 import { useRecords } from '@/components/Records/RecordPanels/useRecords'
 import customerRepository from '@/repository/customerRepository'
-import { formatPhone, fullName } from '@/util/format'
+import { formatPhone, formatVehicleCount, fullName } from '@/util/format'
 import { CUSTOMER_HEADINGS } from '@/util/groups'
 import { usePagedList } from '@/util/usePagedList'
 import { cn } from '@/lib/utils'
@@ -96,14 +96,9 @@ function CustomerRow({ customer, link, menu }) {
       </div>
       <div className="tabular-nums">{formatPhone(customer.phone)}</div>
       <div className="wrap-anywhere text-muted-foreground max-sm:empty:hidden">{customer.email}</div>
-      <div className="text-muted-foreground">{vehicleCountText(customer.vehicleCount)}</div>
+      <div className="text-muted-foreground">{formatVehicleCount(customer.vehicleCount)}</div>
     </ListRow>
   )
-}
-
-function vehicleCountText(count) {
-  if (count === 0) return 'Нема возила'
-  return count === 1 ? '1 возило' : `${count} возила`
 }
 
 function CustomerMenu({ customer, onEdit, onDeactivate, onReactivate, onDelete }) {

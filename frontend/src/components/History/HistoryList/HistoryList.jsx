@@ -1,23 +1,24 @@
 import { useCallback, useId } from 'react'
-import { Link } from 'react-router'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import DatePicker from '@/components/Common/DatePicker/DatePicker'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
-import LinkRow from '@/components/Common/LinkRow/LinkRow'
+import GroupedList from '@/components/Common/GroupedList/GroupedList'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
+import ListRow from '@/components/Common/ListRow/ListRow'
+import RowLink from '@/components/Common/RowLink/RowLink'
 import SearchInput from '@/components/Common/SearchInput/SearchInput'
-import SortableHead from '@/components/Common/SortableHead/SortableHead'
 import SortSelect from '@/components/Common/SortSelect/SortSelect'
 import { SORT_OPTIONS, useHistoryQuery } from '@/components/History/HistoryList/useHistoryQuery'
 import { PAGES } from '@/components/Layout/menu'
 import MechanicName from '@/components/WorkOrders/MechanicName/MechanicName'
+import Plate from '@/components/WorkOrders/Plate/Plate'
 import historyRepository from '@/repository/historyRepository'
 import makeRepository from '@/repository/makeRepository'
 import userRepository from '@/repository/userRepository'
-import { shopToday } from '@/util/dates'
+import { shopDay, shopToday, weekdayName } from '@/util/dates'
 import { formatDate, fullName } from '@/util/format'
+import { HISTORY_HEADINGS } from '@/util/groups'
 import { useLoaded } from '@/util/useLoaded'
 import { useLoadedPage } from '@/util/useLoadedPage'
 import { useSearchText } from '@/util/useSearchText'
@@ -25,7 +26,7 @@ import { useSearchText } from '@/util/useSearchText'
 // The job's page then has a link back to this list.
 const FROM_HISTORY = { from: PAGES.serviceHistory.path }
 
-/** The admin's list of every completed work order, with filters. A row opens the job's page. */
+/** The admin's list of every completed work order, in groups, with filters. A row opens the job's page. */
 export default function HistoryList() {
   const { query, change, setPage } = useHistoryQuery()
   const list = useLoadedPage(historyRepository.findAll, query, setPage)
@@ -41,7 +42,7 @@ export default function HistoryList() {
     change({
       sort: next.field === 'completedAt' && query.sort.field !== 'completedAt' ? { ...next, direction: 'desc' } : next,
     })
-  const sortProps = { sort: query.sort, onSortChange: setSort }
+  const field = list.recordsSort?.field
 
   return (
     <section className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
@@ -83,76 +84,66 @@ export default function HistoryList() {
             max={shopToday()}
           />
         </div>
-        <SortSelect options={SORT_OPTIONS} label="Подреди по" className="lg:hidden" {...sortProps} />
+        <SortSelect options={SORT_OPTIONS} sort={query.sort} onSortChange={setSort} />
       </div>
 
       <FormMessage>{list.error || staff.error || makes.error}</FormMessage>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <SortableHead field="completedAt" label="Датум" compactLabel="Налог" className="px-4" {...sortProps} />
-              <SortableHead field="plate" label="Табличка" className="hidden lg:table-cell" {...sortProps} />
-              <SortableHead field="make" label="Возило" className="hidden lg:table-cell" {...sortProps} />
-              <SortableHead field="customer" label="Клиент" className="hidden lg:table-cell" {...sortProps} />
-              <SortableHead field="mechanic" label="Механичар" className="hidden sm:table-cell" {...sortProps} />
-              <TableHead className="px-4 whitespace-normal">Причина и извршена работа</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody aria-busy={list.loading}>
-            {list.records.map((job) => (
-              <JobRow key={job.id} job={job} />
-            ))}
-            {list.records.length === 0 && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="py-10 text-muted-foreground">
-                  {list.loading ? 'Се вчитува…' : 'Нема записи'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <GroupedList records={list.records} headingOf={HISTORY_HEADINGS[field]} loading={list.loading}>
+        {(job) => <JobRow key={job.id} job={job} underMonth={field === 'completedAt'} />}
+      </GroupedList>
 
       <ListPagination page={list.page} disabled={list.loading} onPageChange={setPage} />
     </section>
   )
 }
 
-function JobRow({ job }) {
-  const to = `/work-orders/${job.id}`
-  const car = `${job.make} ${job.model}`
-
+/** `underMonth`: the heading already has the month and the year, so the day is enough. */
+function JobRow({ job, underMonth }) {
   return (
-    <LinkRow to={to} state={FROM_HISTORY}>
-      <TableCell className="px-4 whitespace-normal">
-        <Link
-          to={to}
-          state={FROM_HISTORY}
-          className="rounded-sm font-medium whitespace-nowrap tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {formatDate(job.completedAt)}
-        </Link>
-        <div className="mt-0.5 grid gap-0.5 text-xs wrap-anywhere lg:hidden">
-          <span className="font-medium whitespace-nowrap">{job.plate}</span>
-          <span>{car}</span>
-          <span className="text-muted-foreground">{fullName(job.customer)}</span>
-          <span className="flex justify-center sm:hidden">
-            <MechanicName mechanic={job.mechanic} />
-          </span>
-        </div>
-      </TableCell>
-      <TableCell className="hidden font-medium lg:table-cell">{job.plate}</TableCell>
-      {/* Names go on another line as whole words, also where the columns are narrow. */}
-      <TableCell className="hidden wrap-break-word whitespace-normal lg:table-cell">{car}</TableCell>
-      <TableCell className="hidden wrap-break-word whitespace-normal lg:table-cell">{fullName(job.customer)}</TableCell>
-      <TableCell className="hidden wrap-break-word whitespace-normal sm:table-cell">{job.mechanic.name}</TableCell>
-      <TableCell className="px-4 whitespace-normal">
+    <ListRow
+      className={
+        underMonth
+          ? 'grid-cols-[2.25rem_minmax(0,1fr)] xl:grid-cols-[2.25rem_minmax(9.5rem,min-content)_minmax(0,1fr)_10rem]'
+          : 'grid-cols-[5.25rem_minmax(0,1fr)] xl:grid-cols-[5.25rem_minmax(9.5rem,min-content)_minmax(0,1fr)_10rem]'
+      }
+    >
+      <RowLink
+        to={`/work-orders/${job.id}`}
+        state={FROM_HISTORY}
+        className="row-span-3 self-start tabular-nums xl:row-span-1 xl:self-center"
+      >
+        {underMonth ? <DayOfMonth moment={job.completedAt} /> : formatDate(job.completedAt)}
+      </RowLink>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 xl:grid xl:justify-items-start">
+        <Plate>{job.plate}</Plate>
+        <span className="text-xs wrap-anywhere text-muted-foreground">
+          {job.make} {job.model}
+        </span>
+      </div>
+      <div className="col-start-2 xl:col-start-auto">
         <span className="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{job.reason}</span>
         <span className="line-clamp-3 wrap-anywhere">{job.workDone}</span>
-      </TableCell>
-    </LinkRow>
+      </div>
+      <div className="col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-xs xl:col-start-auto xl:grid">
+        <span className="wrap-anywhere">{fullName(job.customer)}</span>
+        <MechanicName mechanic={job.mechanic} />
+      </div>
+    </ListRow>
+  )
+}
+
+/** The day's number over its name, "28" and "пон". Screen readers get the whole date. */
+function DayOfMonth({ moment }) {
+  const day = shopDay(moment)
+  return (
+    <>
+      <span className="sr-only">{formatDate(day)}</span>
+      <span aria-hidden="true" className="grid justify-items-center leading-tight">
+        <span className="text-xl font-semibold">{Number(day.slice(8))}</span>
+        <span className="text-xs font-normal text-muted-foreground">{weekdayName(day).slice(0, 3)}</span>
+      </span>
+    </>
   )
 }
 

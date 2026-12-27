@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import ConfirmDialog from '@/components/Common/ConfirmDialog/ConfirmDialog'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
+import GroupedList from '@/components/Common/GroupedList/GroupedList'
 import RowMenu from '@/components/Common/RowMenu/RowMenu'
 import MakeFormDialog from '@/components/Makes/MakeFormDialog/MakeFormDialog'
 import makeRepository from '@/repository/makeRepository'
+import { formatVehicleCount } from '@/util/format'
+import { makeHeading } from '@/util/groups'
 
-/** The car makes screen: one list sorted by name, not paginated, so the vehicle form has every make. */
+/** The car makes screen: every make by its first letter, not paginated, so the vehicle form has all of them too. */
 export default function MakeList() {
   const [makes, setMakes] = useState(null)
   const [version, setVersion] = useState(0)
@@ -65,7 +67,7 @@ export default function MakeList() {
   }
 
   return (
-    <section className="grid max-w-2xl gap-6">
+    <section className="grid max-w-5xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Марки</h1>
         <Button onClick={() => openForm(null)}>
@@ -77,56 +79,38 @@ export default function MakeList() {
       <FormMessage>{error}</FormMessage>
       <FormMessage kind="success">{notice}</FormMessage>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="px-4">Марка</TableHead>
-              <TableHead>Возила</TableHead>
-              <TableHead className="w-12">
-                <span className="sr-only">Дејства</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {makes?.map((make) => (
-              <TableRow key={make.id}>
-                <TableCell className="px-4 font-medium wrap-anywhere whitespace-normal">{make.name}</TableCell>
-                <TableCell className="tabular-nums">{make.vehicleCount}</TableCell>
-                <TableCell className="w-12">
-                  <RowMenu name={make.name}>
-                    <DropdownMenuItem onSelect={() => openForm(make)}>
-                      <Pencil aria-hidden="true" />
-                      Преименувај
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={make.vehicleCount > 0}
-                      onSelect={() => askDelete(make)}
-                    >
-                      <Trash2 aria-hidden="true" />
-                      {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
-                    </DropdownMenuItem>
-                  </RowMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-            {!makes?.length && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={3} className="py-10 text-muted-foreground">
-                  {makes || error ? 'Нема записи' : 'Се вчитува…'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <GroupedList records={makes ?? []} headingOf={makeHeading} loading={!makes && !error} inline>
+        {(make) => <MakeItem key={make.id} make={make} onRename={openForm} onDelete={askDelete} />}
+      </GroupedList>
 
       <MakeFormDialog form={form} onClose={() => setForm(null)} onSaved={handleSaved} />
       <ConfirmDialog action={confirming} onClose={() => setConfirming(null)} />
     </section>
+  )
+}
+
+function MakeItem({ make, onRename, onDelete }) {
+  return (
+    <li className="flex items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-3 text-sm">
+      <span className="font-medium wrap-anywhere">{make.name}</span>
+      <span className="text-xs whitespace-nowrap text-muted-foreground">{formatVehicleCount(make.vehicleCount)}</span>
+      <RowMenu name={make.name}>
+        <DropdownMenuItem onSelect={() => onRename(make)}>
+          <Pencil aria-hidden="true" />
+          Преименувај
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={make.vehicleCount > 0}
+          onSelect={() => onDelete(make)}
+        >
+          <Trash2 aria-hidden="true" />
+          {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
+        </DropdownMenuItem>
+      </RowMenu>
+    </li>
   )
 }
 

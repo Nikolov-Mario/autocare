@@ -98,6 +98,12 @@ export function vehicleName(vehicle) {
   return vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.year}` : ''
 }
 
+/** "2 возила" */
+export function formatVehicleCount(count) {
+  if (count === 0) return 'Нема возила'
+  return count === 1 ? '1 возило' : `${count} возила`
+}
+
 /** "152 300 km" */
 export function formatMileage(mileage) {
   return `${String(mileage).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0km`
