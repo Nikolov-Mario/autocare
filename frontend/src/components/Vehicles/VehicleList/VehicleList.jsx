@@ -1,10 +1,8 @@
-import { useState } from 'react'
 import { CarFront, Pencil, Plus, RotateCcw, Trash2, UserRoundPen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import ConfirmDialog from '@/components/Common/ConfirmDialog/ConfirmDialog'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import InactiveSwitch from '@/components/Common/InactiveSwitch/InactiveSwitch'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
@@ -12,14 +10,12 @@ import RowMenu from '@/components/Common/RowMenu/RowMenu'
 import SearchInput from '@/components/Common/SearchInput/SearchInput'
 import SortableHead from '@/components/Common/SortableHead/SortableHead'
 import SortSelect from '@/components/Common/SortSelect/SortSelect'
-import ChangeOwnerDialog from '@/components/Vehicles/ChangeOwnerDialog/ChangeOwnerDialog'
-import VehicleFormDialog from '@/components/Vehicles/VehicleFormDialog/VehicleFormDialog'
-import VehiclePanel from '@/components/Vehicles/VehiclePanel/VehiclePanel'
+import RecordPanels from '@/components/Records/RecordPanels/RecordPanels'
+import { useRecords } from '@/components/Records/RecordPanels/useRecords'
 import { FUEL_TYPE_LABELS } from '@/constants/labels'
 import vehicleRepository from '@/repository/vehicleRepository'
 import { formatPhone, fullName, vehicleName } from '@/util/format'
 import { usePagedList } from '@/util/usePagedList'
-import { useRecordPanel } from '@/util/useRecordPanel'
 import { cn } from '@/lib/utils'
 
 const SORT_OPTIONS = [
@@ -34,125 +30,15 @@ const DEFAULT_SORT = { field: 'plate', direction: 'asc' }
 /** The admin's vehicles screen: every vehicle with its owner, and a vehicle's detail in a side panel over the list. */
 export default function VehicleList() {
   const list = usePagedList(vehicleRepository.findAll, DEFAULT_SORT)
-  const panel = useRecordPanel('vehicle')
-  // What was just done, or why it was refused: {kind, text}. Shown in the panel while it's open, else above the list.
-  const [message, setMessage] = useState(null)
-
-  // Which dialog is open, and for which vehicle.
-  const [form, setForm] = useState(null)
-  const [changingOwner, setChangingOwner] = useState(null)
-  const [confirming, setConfirming] = useState(null)
-
-  const succeed = (text) => {
-    setMessage({ kind: 'success', text })
-    list.reload()
-  }
-
-  const openPanel = (id) => {
-    setMessage(null)
-    panel.open(id)
-  }
-
-  const closePanel = () => {
-    setMessage(null)
-    panel.close()
-  }
-
-  const openCreate = () => {
-    setMessage(null)
-    setForm({})
-  }
-
-  const openEdit = (vehicle) => {
-    setMessage(null)
-    setForm({ vehicle })
-  }
-
-  const handleSaved = (vehicle, created) => {
-    setForm(null)
-    succeed(created ? `Возилото ${vehicle.plate} е додадено.` : `Промените за ${vehicle.plate} се зачувани.`)
-    if (created) {
-      panel.open(vehicle.id)
-    }
-  }
-
-  // The plate or VIN belonged to another vehicle, which is opened instead, after reactivating it if needed.
-  const handleOpenExisting = (id, reactivated) => {
-    setForm(null)
-    if (reactivated) {
-      succeed(`Возилото ${reactivated.plate} е повторно активно.`)
-    }
-    panel.open(id)
-  }
-
-  const openChangeOwner = (vehicle) => {
-    setMessage(null)
-    setChangingOwner(vehicle)
-  }
-
-  const handleOwnerChanged = (vehicle) => {
-    setChangingOwner(null)
-    succeed(`${vehicle.plate} сега се води на ${fullName(vehicle.owner)}.`)
-  }
-
-  const askDeactivate = (vehicle) => {
-    setMessage(null)
-    setConfirming({
-      title: `Да се деактивира ${vehicle.plate}?`,
-      description:
-        'Возилото нема да се прикажува во листата и за него нема да може да се закаже термин или да се отвори нов налог додека повторно не се активира. Ако е во сервисот, прво завршете го или откажете го налогот, а ако има закажан термин, прво откажете го.',
-      confirmLabel: 'Деактивирај',
-      savingLabel: 'Се деактивира…',
-      destructive: true,
-      run: async () => {
-        await vehicleRepository.deactivate(vehicle.id)
-        succeed(`Возилото ${vehicle.plate} е деактивирано.`)
-      },
-    })
-  }
-
-  const askDelete = (vehicle) => {
-    setMessage(null)
-    setConfirming({
-      title: `Да се избрише ${vehicle.plate}?`,
-      description: `${vehicleName(vehicle)}. Нема сервисни налози. Бришењето не може да се врати.`,
-      confirmLabel: 'Избриши',
-      savingLabel: 'Се брише…',
-      destructive: true,
-      run: async () => {
-        await vehicleRepository.remove(vehicle.id)
-        if (panel.id) {
-          panel.close()
-        }
-        succeed(`Возилото ${vehicle.plate} е избришано.`)
-      },
-    })
-  }
-
-  const handleReactivate = async (vehicle) => {
-    setMessage(null)
-    try {
-      await vehicleRepository.reactivate(vehicle.id)
-      succeed(`Возилото ${vehicle.plate} е повторно активно.`)
-    } catch (apiError) {
-      setMessage({ kind: 'error', text: apiError.message })
-    }
-  }
-
-  const actions = {
-    onEdit: openEdit,
-    onChangeOwner: openChangeOwner,
-    onDeactivate: askDeactivate,
-    onReactivate: handleReactivate,
-    onDelete: askDelete,
-  }
+  const records = useRecords(list.reload)
+  const { panel, message } = records
   const sortProps = { sort: list.sort, onSortChange: list.setSort }
 
   return (
     <section className="grid max-w-6xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Возила</h1>
-        <Button onClick={openCreate}>
+        <Button onClick={records.addVehicle}>
           <Plus aria-hidden="true" />
           Ново возило
         </Button>
@@ -170,7 +56,7 @@ export default function VehicleList() {
       </div>
 
       <FormMessage>{list.error}</FormMessage>
-      {!panel.id && <FormMessage kind={message?.kind}>{message?.text}</FormMessage>}
+      {!panel.record && <FormMessage kind={message?.kind}>{message?.text}</FormMessage>}
 
       <div className="overflow-hidden rounded-lg border bg-card">
         <Table>
@@ -189,7 +75,12 @@ export default function VehicleList() {
           </TableHeader>
           <TableBody aria-busy={list.loading}>
             {list.records.map((vehicle) => (
-              <VehicleRow key={vehicle.id} vehicle={vehicle} onOpen={openPanel} {...actions} />
+              <VehicleRow
+                key={vehicle.id}
+                vehicle={vehicle}
+                onOpen={(id) => panel.open('vehicle', id)}
+                {...records.vehicleActions}
+              />
             ))}
             {list.records.length === 0 && (
               <TableRow className="hover:bg-transparent">
@@ -204,15 +95,7 @@ export default function VehicleList() {
 
       <ListPagination page={list.page} disabled={list.loading} onPageChange={list.setPage} />
 
-      <VehiclePanel id={panel.id} version={list.version} message={message} onClose={closePanel} {...actions} />
-      <VehicleFormDialog
-        form={form}
-        onClose={() => setForm(null)}
-        onSaved={handleSaved}
-        onOpenExisting={handleOpenExisting}
-      />
-      <ChangeOwnerDialog vehicle={changingOwner} onClose={() => setChangingOwner(null)} onSaved={handleOwnerChanged} />
-      <ConfirmDialog action={confirming} onClose={() => setConfirming(null)} />
+      <RecordPanels records={records} />
     </section>
   )
 }

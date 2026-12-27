@@ -5,27 +5,27 @@ import { Button } from '@/components/ui/button'
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import DetailList from '@/components/Common/DetailList/DetailList'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
-import RecordPanel from '@/components/Common/RecordPanel/RecordPanel'
 import VehicleHistory from '@/components/Vehicles/VehicleHistory/VehicleHistory'
 import { vehicleFields } from '@/components/Vehicles/vehicleFields'
 import vehicleRepository from '@/repository/vehicleRepository'
 import { formatPhone, fullName } from '@/util/format'
 import { useRecord } from '@/util/useRecord'
-import { customerPanelPath } from '@/util/useRecordPanel'
 
 /**
- * A vehicle's detail in a side panel, for the admin: its fields, its owner, its service history, and what can be done
- * with it.
+ * A vehicle's detail in the side panel, for the admin: its fields, its owner, its service history, and what can be done
+ * with it. The owner opens in the vehicle's place.
  */
-export default function VehiclePanel({ id, onClose, ...detailProps }) {
-  return (
-    <RecordPanel id={id} onClose={onClose}>
-      {(shownId) => <VehicleDetail key={shownId} id={shownId} {...detailProps} />}
-    </RecordPanel>
-  )
-}
-
-function VehicleDetail({ id, version, message, onEdit, onChangeOwner, onDeactivate, onReactivate, onDelete }) {
+export default function VehicleDetail({
+  id,
+  version,
+  message,
+  linkTo,
+  onEdit,
+  onChangeOwner,
+  onDeactivate,
+  onReactivate,
+  onDelete,
+}) {
   const { record: vehicle, error } = useRecord(vehicleRepository.findById, id, version)
 
   return (
@@ -85,7 +85,7 @@ function VehicleDetail({ id, version, message, onEdit, onChangeOwner, onDeactiva
               </Button>
             </div>
             <Link
-              to={customerPanelPath(vehicle.owner.id)}
+              {...linkTo('customer', vehicle.owner.id)}
               className="flex items-center gap-3 rounded-lg border px-3 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted"
             >
               <span className="min-w-0 flex-1">

@@ -7,12 +7,18 @@ import VehicleHistory from '@/components/Vehicles/VehicleHistory/VehicleHistory'
 import { vehicleFields } from '@/components/Vehicles/vehicleFields'
 import vehicleRepository from '@/repository/vehicleRepository'
 import { useRecord } from '@/util/useRecord'
+import { useRecordPanel } from '@/util/useRecordPanel'
 
-/** A vehicle's detail in a side panel, for a mechanic: its fields and service history, without any customer. */
-export default function LookupPanel({ id, onClose }) {
+/**
+ * The side panel for a mechanic: a vehicle's fields and service history, without any customer. It's opened with
+ * useRecordPanel.
+ */
+export default function LookupPanel() {
+  const { record, close } = useRecordPanel()
+  // A mechanic can't open a customer, whatever the address says.
   return (
-    <RecordPanel id={id} onClose={onClose}>
-      {(shownId) => <LookupDetail key={shownId} id={shownId} />}
+    <RecordPanel record={record?.type === 'vehicle' ? record : null} onClose={close}>
+      {({ id }) => <LookupDetail key={id} id={id} />}
     </RecordPanel>
   )
 }

@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
  */
 export default function PlateLookup() {
   const list = usePagedList(vehicleRepository.lookup)
-  const panel = useRecordPanel('vehicle')
+  const panel = useRecordPanel()
   // Spaces and dashes alone search for nothing, as on the server.
   const searching = /[^\s-]/.test(list.searched)
   const records = searching ? list.records : []
@@ -65,7 +65,7 @@ export default function PlateLookup() {
           </TableHeader>
           <TableBody aria-busy={list.loading}>
             {records.map((vehicle) => (
-              <LookupRow key={vehicle.id} vehicle={vehicle} onOpen={panel.open} />
+              <LookupRow key={vehicle.id} vehicle={vehicle} onOpen={(id) => panel.open('vehicle', id)} />
             ))}
             {records.length === 0 && (
               <TableRow className="hover:bg-transparent">
@@ -81,7 +81,7 @@ export default function PlateLookup() {
 
       {searching && <ListPagination page={list.page} disabled={list.loading} onPageChange={list.setPage} />}
 
-      <LookupPanel id={panel.id} onClose={panel.close} />
+      <LookupPanel />
     </section>
   )
 }

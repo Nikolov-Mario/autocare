@@ -46,8 +46,6 @@ export function useLoadedPage(find, query, setPage) {
     page: result?.page,
     loading: answered !== request,
     error,
-    // Changes after every reload, so an open panel knows to load its record again.
-    version,
     reload: () => setVersion((count) => count + 1),
   }
 }

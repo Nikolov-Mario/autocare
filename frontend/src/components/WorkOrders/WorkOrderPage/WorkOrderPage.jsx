@@ -15,6 +15,9 @@ import LeaveDialog from '@/components/Common/LeaveDialog/LeaveDialog'
 import OptionalMark from '@/components/Common/OptionalMark/OptionalMark'
 import StickyMessage from '@/components/Common/StickyMessage/StickyMessage'
 import { PAGES } from '@/components/Layout/menu'
+import RecordPanels from '@/components/Records/RecordPanels/RecordPanels'
+import { useRecords } from '@/components/Records/RecordPanels/useRecords'
+import LookupPanel from '@/components/Vehicles/LookupPanel/LookupPanel'
 import BookingForm from '@/components/WorkOrders/BookingForm/BookingForm'
 import MechanicSelect from '@/components/WorkOrders/MechanicSelect/MechanicSelect'
 import PartList from '@/components/WorkOrders/PartList/PartList'
@@ -37,7 +40,7 @@ import {
   vehicleName,
 } from '@/util/format'
 import { toFormErrors } from '@/util/forms'
-import { vehiclePanelPath } from '@/util/useRecordPanel'
+import { useRecordPanel } from '@/util/useRecordPanel'
 import { useUnsavedChanges } from '@/util/useUnsavedChanges'
 
 // The work order has changed since the page was loaded, so the message comes with a button that loads it again.
@@ -68,7 +71,10 @@ export default function WorkOrderPage() {
   )
 }
 
-/** Back to the page the user came from, as it was; from a copied link, to the board. */
+/**
+ * Back to the page the user came from, as it was; from a copied link, to the board. Another job's page has no name in
+ * the menu, so the link only says "Назад" then.
+ */
 function BackLink() {
   const { user } = useAuth()
   const location = useLocation()
@@ -78,7 +84,7 @@ function BackLink() {
   const page = openedFrom ?? board
 
   const handleClick = (event) => {
-    if (openedFrom || location.state?.fromBoard) {
+    if (openedFrom || location.state?.fromBoard || location.state?.fromJob) {
       event.preventDefault()
       navigate(-1)
     }
@@ -91,7 +97,7 @@ function BackLink() {
       className="-my-1 flex items-center gap-1.5 justify-self-start rounded-sm py-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
-      {page.label}
+      {location.state?.fromJob ? 'Назад' : page.label}
     </Link>
   )
 }
@@ -117,6 +123,7 @@ function WorkOrder({ id }) {
   const editable = workOrder !== null && UNFINISHED_STATUSES.includes(workOrder.status)
   const changed = form !== null && loaded.kind.isChanged(form, loaded.form)
   const blocker = useUnsavedChanges(changed)
+  const panel = useRecordPanel()
 
   const show = (data) => {
     const kind = data.status === 'BOOKED' ? bookingForm : shopForm
@@ -138,6 +145,16 @@ function WorkOrder({ id }) {
       } else {
         setMessage({ kind: 'error', text: apiError.message })
       }
+    }
+  }
+
+  /** After a change in the side panel, the car and the customer are loaded again. What's typed stays. */
+  const reloadRecords = async () => {
+    try {
+      const { data } = await workOrderRepository.findById(id)
+      setWorkOrder((current) => current && { ...current, vehicle: data.vehicle, customer: data.customer })
+    } catch {
+      // The change itself is saved; only the names on this page stay the old ones until it's opened again.
     }
   }
 
@@ -456,7 +473,7 @@ function WorkOrder({ id }) {
               </FormField>
             )}
             {/* The car's service history is there too. */}
-            <Link to={vehiclePanelPath(vehicle.id)} className="justify-self-start text-primary hover:underline">
+            <Link {...panel.linkTo('vehicle', vehicle.id)} className="justify-self-start text-primary hover:underline">
               Отвори го возилото
             </Link>
           </CardContent>
@@ -568,8 +585,14 @@ function WorkOrder({ id }) {
 
       <ConfirmDialog action={confirming} onClose={() => setConfirming(null)} />
       <LeaveDialog blocker={blocker} />
+      {isAdmin ? <JobRecords onChanged={reloadRecords} /> : <LookupPanel />}
     </div>
   )
+}
+
+/** The admin's side panel over the job: its car, the owner, and their other cars. */
+function JobRecords({ onChanged }) {
+  return <RecordPanels records={useRecords(onChanged)} />
 }
 
 /** Warns about a mileage below the last recorded one, which is usually a typing mistake, but can be saved. */

@@ -1,9 +1,8 @@
 import { useCallback } from 'react'
-import { Link } from 'react-router'
+import { Link, matchPath, useLocation } from 'react-router'
 import DetailList from '@/components/Common/DetailList/DetailList'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import ListPagination from '@/components/Common/ListPagination/ListPagination'
-import { PAGES } from '@/components/Layout/menu'
 import PartList from '@/components/WorkOrders/PartList/PartList'
 import { formatDate, formatMileage, fullName } from '@/util/format'
 import { usePagedList } from '@/util/usePagedList'
@@ -46,22 +45,32 @@ export default function VehicleHistory({ vehicleId, find, forAdmin }) {
 }
 
 function Visit({ visit, forAdmin }) {
+  const { pathname, state } = useLocation()
   const date = formatDate(visit.completedAt)
+
+  // The panel can be open over a job's page, and that job can be one of the visits.
+  const openJobId = matchPath('/work-orders/:id', pathname)?.params.id
+  const isOpenJob = openJobId === String(visit.id)
+  // The next job's page has a link back to the page under this panel, with the panel open again.
+  const openedFrom = openJobId ? { from: state?.from, fromJob: true } : { from: pathname }
 
   return (
     <li className="grid gap-3 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium tabular-nums">
-        {forAdmin ? (
+        {forAdmin && !isOpenJob ? (
           <Link
             to={`/work-orders/${visit.id}`}
-            state={{ from: PAGES.vehicles.path }}
+            state={openedFrom}
             className="rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span className="sr-only">Налог од </span>
             {date}
           </Link>
         ) : (
-          <span>{date}</span>
+          <span>
+            {date}
+            {isOpenJob && <span className="font-normal text-muted-foreground"> · овој налог</span>}
+          </span>
         )}
         {visit.mileageAtIntake !== null && <span>{formatMileage(visit.mileageAtIntake)}</span>}
       </div>

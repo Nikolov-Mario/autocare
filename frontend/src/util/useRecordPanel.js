@@ -1,39 +1,59 @@
+import { useMemo } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
-/** The address of a customer's side panel, over the customers list. */
-export const customerPanelPath = (id) => `/customers?customer=${id}`
-
-/** The address of a vehicle's side panel, over the vehicles list or, for a mechanic, the plate lookup. */
-export const vehiclePanelPath = (id) => `/vehicles?vehicle=${id}`
+// What the panel can show, by its name in the address.
+const TYPES = ['customer', 'vehicle']
 
 /**
- * The side panel over a list, kept in the address ("?customer=12"), so Back closes it, refresh keeps it open and
- * other screens can link to it.
+ * The side panel over any page, with one customer or vehicle in it. It's kept in the page's own address
+ * ("/work-orders/5?vehicle=7"), so refresh keeps it open and other screens can link to it. A link in the panel shows
+ * another record in its place: Back returns to the one before, and closing the panel leaves the page as it was.
  *
- * @param param the record's name in the address, "customer" or "vehicle"
+ * @returns `record`: {type, id}, or null while the panel is closed; `linkTo`: what a <Link> to a record needs;
+ *          `open`: does the same without a link; `close`: closes the panel; `goBack`: returns to the record before this
+ *          one, or closes the panel when there's none
  */
-export function useRecordPanel(param) {
+export function useRecordPanel() {
   const [params] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
 
-  const value = params.get(param) ?? ''
-  const id = /^\d+$/.test(value) ? Number(value) : null
+  const type = TYPES.find((name) => /^\d+$/.test(params.get(name) ?? '')) ?? null
+  const id = type && Number(params.get(type))
+  const record = useMemo(() => (type ? { type, id } : null), [type, id])
 
-  const open = (recordId) => {
-    if (recordId !== id) {
-      navigate({ search: `?${param}=${recordId}` }, { state: { openedFromList: id === null } })
+  // How many steps back in the browser's history the page without the panel is. Nothing when a copied link opened it.
+  const { panelDepth, ...pageState } = location.state ?? {}
+
+  const addressOf = (shown) => {
+    const next = new URLSearchParams(params)
+    TYPES.forEach((name) => next.delete(name))
+    if (shown) {
+      next.set(shown.type, shown.id)
+    }
+    return { search: next.toString() && `?${next}` }
+  }
+
+  const linkTo = (nextType, nextId) => ({
+    to: addressOf({ type: nextType, id: nextId }),
+    state: { ...pageState, panelDepth: record ? panelDepth && panelDepth + 1 : 1 },
+  })
+
+  const open = (nextType, nextId) => {
+    if (nextType !== type || nextId !== id) {
+      const { to, state } = linkTo(nextType, nextId)
+      navigate(to, { state })
     }
   }
 
-  const close = () => {
-    if (location.state?.openedFromList) {
-      // The bare list is the entry before this one; going back avoids a second copy of it in the history.
-      navigate(-1)
+  const leave = (steps) => {
+    if (panelDepth) {
+      // The page without the panel is already in the history; going back avoids a second copy of it.
+      navigate(-steps)
     } else {
-      navigate({ search: '' }, { replace: true })
+      navigate(addressOf(null), { replace: true, state: pageState })
     }
   }
 
-  return { id, open, close }
+  return { record, linkTo, open, close: () => leave(panelDepth), goBack: () => leave(1) }
 }

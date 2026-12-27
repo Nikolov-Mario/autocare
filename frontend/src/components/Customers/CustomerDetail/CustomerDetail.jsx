@@ -5,22 +5,25 @@ import { Button } from '@/components/ui/button'
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import DetailList from '@/components/Common/DetailList/DetailList'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
-import RecordPanel from '@/components/Common/RecordPanel/RecordPanel'
 import customerRepository from '@/repository/customerRepository'
 import { formatPhone, fullName, vehicleName } from '@/util/format'
 import { useRecord } from '@/util/useRecord'
-import { vehiclePanelPath } from '@/util/useRecordPanel'
 
-/** A customer's detail in a side panel: their fields, what can be done with them, and all their vehicles. */
-export default function CustomerPanel({ id, onClose, ...detailProps }) {
-  return (
-    <RecordPanel id={id} onClose={onClose}>
-      {(shownId) => <CustomerDetail key={shownId} id={shownId} {...detailProps} />}
-    </RecordPanel>
-  )
-}
-
-function CustomerDetail({ id, version, message, onEdit, onDeactivate, onReactivate, onDelete, onAddVehicle }) {
+/**
+ * A customer's detail in the side panel: their fields, what can be done with them, and all their vehicles. A vehicle
+ * opens in the customer's place.
+ */
+export default function CustomerDetail({
+  id,
+  version,
+  message,
+  linkTo,
+  onEdit,
+  onDeactivate,
+  onReactivate,
+  onDelete,
+  onAddVehicle,
+}) {
   const { record: customer, error } = useRecord(customerRepository.findById, id, version)
 
   return (
@@ -107,7 +110,7 @@ function CustomerDetail({ id, version, message, onEdit, onDeactivate, onReactiva
                 {customer.vehicles.map((vehicle) => (
                   <li key={vehicle.id}>
                     <Link
-                      to={vehiclePanelPath(vehicle.id)}
+                      {...linkTo('vehicle', vehicle.id)}
                       className="flex items-center gap-3 px-3 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted"
                     >
                       <span className="min-w-0 flex-1">
