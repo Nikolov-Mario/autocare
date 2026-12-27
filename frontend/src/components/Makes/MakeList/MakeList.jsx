@@ -5,6 +5,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import ConfirmDialog from '@/components/Common/ConfirmDialog/ConfirmDialog'
 import FormMessage from '@/components/Common/FormMessage/FormMessage'
 import GroupedList from '@/components/Common/GroupedList/GroupedList'
+import ListRow from '@/components/Common/ListRow/ListRow'
 import RowMenu from '@/components/Common/RowMenu/RowMenu'
 import MakeFormDialog from '@/components/Makes/MakeFormDialog/MakeFormDialog'
 import makeRepository from '@/repository/makeRepository'
@@ -79,8 +80,14 @@ export default function MakeList() {
       <FormMessage>{error}</FormMessage>
       <FormMessage kind="success">{notice}</FormMessage>
 
-      <GroupedList records={makes ?? []} headingOf={makeHeading} loading={!makes && !error} inline>
-        {(make) => <MakeItem key={make.id} make={make} onRename={openForm} onDelete={askDelete} />}
+      <GroupedList records={makes ?? []} headingOf={makeHeading} loading={!makes && !error}>
+        {(make) => (
+          <MakeRow
+            key={make.id}
+            make={make}
+            menu={<MakeMenu make={make} onRename={openForm} onDelete={askDelete} />}
+          />
+        )}
       </GroupedList>
 
       <MakeFormDialog form={form} onClose={() => setForm(null)} onSaved={handleSaved} />
@@ -89,28 +96,29 @@ export default function MakeList() {
   )
 }
 
-function MakeItem({ make, onRename, onDelete }) {
+function MakeRow({ make, menu }) {
   return (
-    <li className="flex items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-3 text-sm">
-      <span className="font-medium wrap-anywhere">{make.name}</span>
-      <span className="text-xs whitespace-nowrap text-muted-foreground">{formatVehicleCount(make.vehicleCount)}</span>
-      <RowMenu name={make.name}>
-        <DropdownMenuItem onSelect={() => onRename(make)}>
-          <Pencil aria-hidden="true" />
-          Преименувај
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={make.vehicleCount > 0}
-          onSelect={() => onDelete(make)}
-        >
-          <Trash2 aria-hidden="true" />
-          {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
-        </DropdownMenuItem>
-      </RowMenu>
-    </li>
+    <ListRow menu={menu} className="grid-cols-[minmax(0,1fr)_6.25rem]">
+      <div className="font-medium wrap-anywhere">{make.name}</div>
+      <div className="text-muted-foreground">{formatVehicleCount(make.vehicleCount)}</div>
+    </ListRow>
+  )
+}
+
+function MakeMenu({ make, onRename, onDelete }) {
+  return (
+    <RowMenu name={make.name}>
+      <DropdownMenuItem onSelect={() => onRename(make)}>
+        <Pencil aria-hidden="true" />
+        Преименувај
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
+      <DropdownMenuItem variant="destructive" disabled={make.vehicleCount > 0} onSelect={() => onDelete(make)}>
+        <Trash2 aria-hidden="true" />
+        {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
+      </DropdownMenuItem>
+    </RowMenu>
   )
 }
 
