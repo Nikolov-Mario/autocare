@@ -3,16 +3,17 @@ import { ArrowDownAZ, ArrowUpZA } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 
-/** Chooses a list's order on tablets and phones, where not every column is shown. From lg the headers do it. */
-export default function SortSelect({ options, sort, onSortChange }) {
+/** Chooses the field a grouped list goes by, which its headings follow, and turns the order around. */
+export default function SortSelect({ options, sort, onSortChange, label = 'Групирај по', className }) {
   const id = useId()
   const ascending = sort.direction === 'asc'
 
   return (
-    <div className="flex items-center gap-2 lg:hidden">
+    <div className={cn('flex items-center gap-2', className)}>
       <Label htmlFor={id} className="font-normal">
-        Подреди по
+        {label}
       </Label>
       <Select value={sort.field} onValueChange={(field) => onSortChange({ field, direction: 'asc' })}>
         <SelectTrigger id={id} className="min-w-32">

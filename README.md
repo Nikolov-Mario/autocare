@@ -24,6 +24,8 @@ Run these in the project folder. Each start command keeps running, so give each 
 
    It's safe to run while the backend is running; stop and start the backend afterwards.
 
+   **A database created before 27 December 2026 needs this reset once**, even if it works: the lists now go by the Macedonian alphabet (Г, Д, Ѓ, Е), and the order of an existing database can't be changed. Until then, headings such as Г can appear twice.
+
 2. Start the backend. Tables, the fixed data and the demo data are created at startup. (`-f backend` tells Maven where the backend's `pom.xml` is, so the command works from the project folder.)
 
    ```powershell

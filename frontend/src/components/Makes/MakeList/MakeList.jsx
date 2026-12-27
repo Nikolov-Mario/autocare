@@ -93,22 +93,24 @@ export default function MakeList() {
               <TableRow key={make.id}>
                 <TableCell className="px-4 font-medium wrap-anywhere whitespace-normal">{make.name}</TableCell>
                 <TableCell className="tabular-nums">{make.vehicleCount}</TableCell>
-                <RowMenu name={make.name}>
-                  <DropdownMenuItem onSelect={() => openForm(make)}>
-                    <Pencil aria-hidden="true" />
-                    Преименувај
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={make.vehicleCount > 0}
-                    onSelect={() => askDelete(make)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
-                  </DropdownMenuItem>
-                </RowMenu>
+                <TableCell className="w-12">
+                  <RowMenu name={make.name}>
+                    <DropdownMenuItem onSelect={() => openForm(make)}>
+                      <Pencil aria-hidden="true" />
+                      Преименувај
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {/* A used make can't be deleted; the item stays, greyed out, to say why. */}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={make.vehicleCount > 0}
+                      onSelect={() => askDelete(make)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {make.vehicleCount > 0 ? `Избриши (${usedBy(make.vehicleCount)})` : 'Избриши'}
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </TableCell>
               </TableRow>
             ))}
             {!makes?.length && (

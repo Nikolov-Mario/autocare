@@ -83,7 +83,7 @@ export default function HistoryList() {
             max={shopToday()}
           />
         </div>
-        <SortSelect options={SORT_OPTIONS} {...sortProps} />
+        <SortSelect options={SORT_OPTIONS} label="Подреди по" className="lg:hidden" {...sortProps} />
       </div>
 
       <FormMessage>{list.error || staff.error || makes.error}</FormMessage>

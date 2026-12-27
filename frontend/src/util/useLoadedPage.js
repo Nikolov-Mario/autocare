@@ -31,7 +31,7 @@ export function useLoadedPage(find, query, setPage) {
           request.setPage(Math.max(page.totalPages - 1, 0))
           return
         }
-        setResult(response.data)
+        setResult({ records: content, page, sort })
         setError('')
       })
       .catch((apiError) => current && setError(apiError.message))
@@ -42,7 +42,9 @@ export function useLoadedPage(find, query, setPage) {
   }, [request])
 
   return {
-    records: result?.content ?? [],
+    records: result?.records ?? [],
+    // The order these records are in, which isn't the query's yet while the answer to it is on its way.
+    recordsSort: result?.sort,
     page: result?.page,
     loading: answered !== request,
     error,
