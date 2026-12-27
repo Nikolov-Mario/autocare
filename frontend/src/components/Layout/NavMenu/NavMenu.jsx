@@ -1,11 +1,13 @@
 import { Link, matchPath, useLocation } from 'react-router'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 /**
  * The role's menu, drawn on the dark menu panel. `onNavigate` lets the phone panel close after a click. A record
- * opened from another page, such as a booking from the calendar, keeps that page's item marked.
+ * opened from another page, such as a booking from the calendar, keeps that page's item marked. When `collapsed`, an
+ * item is only its icon, with the name next to it on hover and on keyboard focus.
  */
-export default function NavMenu({ items, onNavigate }) {
+export default function NavMenu({ items, collapsed = false, onNavigate }) {
   const { pathname, state } = useLocation()
   const openedFrom = items.find((item) => item.path === state?.from)
 
@@ -17,7 +19,7 @@ export default function NavMenu({ items, onNavigate }) {
           matchPath({ path: item.path, end: false }, pathname) ||
           (item.detailPath && matchPath(item.detailPath, pathname))
         const marked = openedFrom ? item === openedFrom : Boolean(shown)
-        return (
+        const link = (
           <Link
             key={item.path}
             to={item.path}
@@ -29,13 +31,34 @@ export default function NavMenu({ items, onNavigate }) {
               'focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               marked &&
                 'bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-sidebar-primary',
+              collapsed && 'size-10 justify-center p-0',
             )}
           >
             <Icon className="size-4.5 shrink-0" aria-hidden="true" />
-            {item.label}
+            <span className={collapsed ? 'sr-only' : undefined}>{item.label}</span>
           </Link>
+        )
+        return collapsed ? (
+          <WithName key={item.path} name={item.label}>
+            {link}
+          </WithName>
+        ) : (
+          link
         )
       })}
     </nav>
+  )
+}
+
+function WithName({ name, children }) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side="right" sideOffset={16}>
+          {name}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
