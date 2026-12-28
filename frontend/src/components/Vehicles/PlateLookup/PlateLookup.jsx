@@ -24,7 +24,7 @@ export default function PlateLookup() {
   const records = searching ? list.records : []
 
   return (
-    <section className="grid max-w-5xl gap-6">
+    <section className="mx-auto grid max-w-page gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Возила</h1>
 
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">

@@ -110,7 +110,7 @@ export default function UsersPage() {
   }
 
   return (
-    <section className="grid max-w-5xl gap-6">
+    <section className="mx-auto grid max-w-page gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Корисници</h1>
         <Button onClick={openCreate}>

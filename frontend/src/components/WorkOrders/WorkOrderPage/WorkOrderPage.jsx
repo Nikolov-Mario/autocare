@@ -64,7 +64,7 @@ const FIX_FIELDS = 'Поправете ги означените полиња.'
 export default function WorkOrderPage() {
   const { id } = useParams()
   return (
-    <section className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] gap-6">
       <BackLink />
       {/^\d+$/.test(id) ? <WorkOrder key={id} id={id} /> : <FormMessage>Сервисниот налог не е пронајден.</FormMessage>}
     </section>

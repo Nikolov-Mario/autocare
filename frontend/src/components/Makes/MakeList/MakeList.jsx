@@ -68,7 +68,7 @@ export default function MakeList() {
   }
 
   return (
-    <section className="grid max-w-5xl gap-6">
+    <section className="mx-auto grid max-w-page gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Марки</h1>
         <Button onClick={() => openForm(null)}>
@@ -96,9 +96,10 @@ export default function MakeList() {
   )
 }
 
+/** From lg the number of vehicles is next to the name: at the end of a wide row it would be too far from it. */
 function MakeRow({ make, menu }) {
   return (
-    <ListRow menu={menu} className="grid-cols-[minmax(0,1fr)_6.25rem]">
+    <ListRow menu={menu} className="grid-cols-[minmax(0,1fr)_6.25rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <div className="font-medium wrap-anywhere">{make.name}</div>
       <div className="text-muted-foreground">{formatVehicleCount(make.vehicleCount)}</div>
     </ListRow>

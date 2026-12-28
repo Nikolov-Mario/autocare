@@ -45,7 +45,7 @@ export default function HistoryList() {
   const field = list.recordsSort?.field
 
   return (
-    <section className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Сервисна историја</h1>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

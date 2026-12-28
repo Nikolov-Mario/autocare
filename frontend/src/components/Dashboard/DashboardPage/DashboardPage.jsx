@@ -24,7 +24,7 @@ export default function DashboardPage() {
   const { data: dashboard, loading, error, reload } = useLoaded(findDashboard)
 
   return (
-    <section className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Контролна табла</h1>
         <Button variant="outline" disabled={loading} onClick={reload}>
