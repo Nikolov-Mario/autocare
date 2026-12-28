@@ -9,7 +9,7 @@
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', sans-serif;
     /* max-w-page: the widest a page gets. The boards and the week calendar have no limit. */
-    --container-page: 100rem;
+    --container-page: 90rem;
     --color-signal: var(--signal);
     --color-status-booked: var(--status-booked);
     --color-status-open: var(--status-open);
