@@ -14,7 +14,7 @@ export default function SearchInput({ label, value, onChange, ...props }) {
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="pl-9"
+        className="pl-9 text-ellipsis"
         {...props}
       />
     </div>

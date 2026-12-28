@@ -11,7 +11,7 @@ export default function FormField({ id, label, error, hint, labelAside, children
   const fieldProps = { id, 'aria-invalid': Boolean(error), 'aria-describedby': describedBy }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <Label htmlFor={id}>{label}</Label>
         {labelAside}

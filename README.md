@@ -44,6 +44,8 @@ Run these in the project folder. Each start command keeps running, so give each 
 
 Every review starts from a fresh database: stop the backend, reset the database, start the backend again.
 
+On an empty database the backend also adds demo data: 45 customers, 55 vehicles, and 111 bookings and work orders, from the last year to about three weeks ahead. Their dates count from the day of that first start, so the data grows old: as the days pass, the bookings nobody has marked pile up on the dashboard, and no job is completed today. A reset makes it new again.
+
 ## Demo accounts
 
 These are created when the backend starts on an empty database with the `dev` profile (the default).

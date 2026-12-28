@@ -217,9 +217,9 @@ function AgendaEntry({ booking }) {
 /** The colour isn't enough on its own, so the status is written too, where there's room for it. */
 function Status({ status }) {
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex min-w-0 items-center gap-1">
       <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', STATUS_COLORS[status])} />
-      <span className="@max-[5rem]:sr-only">{WORK_ORDER_STATUS_LABELS[status]}</span>
+      <span className="truncate @max-[5rem]:sr-only">{WORK_ORDER_STATUS_LABELS[status]}</span>
     </span>
   )
 }

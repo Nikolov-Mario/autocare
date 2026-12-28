@@ -7,7 +7,7 @@ export default function DetailList({ items, className }) {
       {items.map(({ label, value }) => (
         <div key={label} className="grid gap-0.5 sm:contents">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="break-words whitespace-pre-line">{value || '—'}</dd>
+          <dd className="wrap-anywhere whitespace-pre-line">{value || '—'}</dd>
         </div>
       ))}
     </dl>

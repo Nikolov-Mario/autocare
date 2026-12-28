@@ -69,7 +69,7 @@ function Matches({ selectedId, onPick, find, sort, renderItem, searchLabel, empt
         placeholder={searchLabel}
         className="text-base md:text-sm"
       />
-      <CommandList className="max-h-60">
+      <CommandList label={searchLabel} className="max-h-60">
         {records.length > 0 ? (
           <CommandGroup>
             {records.map((record) => (
